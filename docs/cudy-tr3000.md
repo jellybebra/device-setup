@@ -35,7 +35,7 @@ zapret2, не даёт PassWall2 повторно перехватить их.
 приложения Discord, X и Twimg. С компьютера в LAN проверены полный JavaScript Discord,
 манифест обновления, Gateway, HTML X, а также картинки и видео Twimg на адресах из DNS.
 Голосовые серверы во Франкфурте и Амстердаме вернули WebSocket Hello на выданных портах 8443 и 2053.
-[Генератор](../configs/cudy-tr3000/make-zapret.py) · [Исходный профиль Flowseal](https://github.com/Flowseal/zapret-discord-youtube/blob/2401b7a13837139b0265632464ba563dddbf80d8/general.bat) · [Профили V2DPI](../configs/v2dpi/README.md)
+[Генератор](../configs/cudy-tr3000/make-zapret.py) · [Исходный профиль Flowseal](https://github.com/Flowseal/zapret-discord-youtube/blob/2401b7a13837139b0265632464ba563dddbf80d8/general.bat) · [Профили V2DPI](https://github.com/jellybebra/V2DPI/blob/main/profiles/README.md)
 
 Для проверки Cloudflare откройте главную страницу и документацию в браузере. Страница диагностики
 также проверяет HTTPS-доступ к одноразовым именам в `help.every1dns.net`. На этой сети до смены
@@ -103,7 +103,7 @@ TCP-подключение. На время начала TLS служба `youtu
 первых данных она открывает окно и пересчитывает его с учётом согласованного масштаба.
 Для четырёх исключённых групп роутер также проверяет имя TLS на известных адресах кэшей. Поэтому
 закэшированный клиентом IP сохраняет доступность других имён на этом же адресе.
-[Профиль V2DPI](../configs/v2dpi/youtube-skip-local-caches.json) · [Окно TCP](../configs/cudy-tr3000/youtube-window.lua) · [Проверка имени TLS](../configs/cudy-tr3000/youtube-cache-sni.sh)
+[Профиль V2DPI](https://github.com/jellybebra/V2DPI/blob/main/profiles/youtube-skip-local-caches.json) · [Окно TCP](../configs/cudy-tr3000/youtube-window.lua) · [Проверка имени TLS](../configs/cudy-tr3000/youtube-cache-sni.sh)
 
 Группа `8ph2xajvh-3ggl` доступна для прямого воспроизведения. В исключения DNS и TLS входит
 другая группа с тем же окончанием — `gvnuxaxjvh-3ggl`. Сохраняйте полное имя группы в обоих правилах.

@@ -37,7 +37,7 @@ Instagram и X используют TCP, потому что для их мед�
 CDN. Открывающаяся главная страница ещё не подтверждает загрузку фотографий и видео. Telegram Desktop
 использует отдельный локальный MTProto-мост.
 [Социальные маршруты](../configs/v2rayn/macos/zapret/social-routes.json) ·
-[V2DPI](../apps/zapret-local/README.md)
+[V2DPI](https://github.com/jellybebra/V2DPI)
 
 На Windows повышение приоритета sing-box частично уменьшало скачки пинга в Battlefield 6. Полностью
 устранить их этим способом не удалось.

@@ -1,8 +1,0 @@
-/target/
-/node_modules/
-/resources/engine/
-/binaries/
-/dist/
-/.build/
-/.test-output/
-/.local-state/
