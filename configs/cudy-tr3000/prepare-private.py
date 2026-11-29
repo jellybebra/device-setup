@@ -76,7 +76,11 @@ def main():
         'remarks': 'Direct + zapret2 / selected VPN', 'type': 'Xray', 'protocol': '_shunt',
         'default_node': '_direct', 'domainStrategy': 'IPIfNonMatch', 'domainMatcher': 'hybrid',
         'write_ipset_direct': 1, 'enable_geoview_ip': 1, 'shunt_group': 'Custom',
-        'Telegram': 'vpn', 'AI': 'vpn', 'Notion': 'vpn',
+        'Telegram': 'vpn', 'AI': 'vpn', 'Notion': 'vpn', 'FluxerSignal': 'vpn',
+    })
+    config += section('shunt_rules', 'FluxerSignal', {
+        'remarks': 'Fluxer voice signaling', 'group': 'Custom',
+        'network': 'tcp', 'port': '443', 'domain_list': 'domain:fluxer.media',
     })
     config += section('shunt_rules', 'Telegram', {
         'remarks': 'Telegram including media', 'group': 'Custom', 'network': 'tcp,udp',
