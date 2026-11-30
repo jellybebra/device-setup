@@ -11,3 +11,5 @@
 | Игры | [Xbox](https://www.xbox.com/en-US/apps/xbox-app-on-pc), Epic Games Launcher, Steam |
 
 Яндекс Музыка используется как веб-приложение в Chrome.
+
+После установки Antigravity подключи [host-command MCP](antigravity-windows.md) для команд и видимых окон в обычной сессии Windows.

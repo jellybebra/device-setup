@@ -12,6 +12,7 @@
 | [V2DPI](https://github.com/jellybebra/V2DPI) | Самостоятельный TUN для macOS с правилами Cudy, DPI и VLESS |
 
 **Windows:** [набор приложений после переустановки](docs/windows-reinstall.md),
+[команды Antigravity в обычной сессии Windows](docs/antigravity-windows.md),
 [голосовой ввод Chrome](docs/chrome-voice-windows.md), [Vencord](docs/vencord.md),
 [Minecraft и UPnP](docs/upnp-windows.md), [системные файлы и приложения Xbox](docs/windows.md).
 
