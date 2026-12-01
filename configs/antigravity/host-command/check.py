@@ -22,7 +22,7 @@ class McpClient:
             stderr=self.errors,
             text=True,
             encoding="utf-8",
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
         self.responses = queue.Queue()
         self.reader = threading.Thread(target=self.read_responses, daemon=True)

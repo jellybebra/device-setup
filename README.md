@@ -16,4 +16,5 @@
 [голосовой ввод Chrome](docs/chrome-voice-windows.md), [Vencord](docs/vencord.md),
 [Minecraft и UPnP](docs/upnp-windows.md), [системные файлы и приложения Xbox](docs/windows.md).
 
-**macOS:** [действие Finder для скачанных приложений](docs/macos.md).
+**macOS:** [действие Finder для скачанных приложений](docs/macos.md),
+[команды Antigravity на macOS](docs/antigravity-macos.md).

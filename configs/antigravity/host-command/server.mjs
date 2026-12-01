@@ -38,7 +38,7 @@ const ALLOWED_ARG_KEYS = new Set([
 export const RUN_COMMAND_TOOL_DEFINITION = Object.freeze({
   name: TOOL_NAME,
   description:
-    "Execute a PowerShell command in the local Windows user session. Set Cwd to the absolute task directory. Waits up to WaitMsBeforeAsync milliseconds, then returns a running status if the command continues. Use IsDaemon for processes that must survive this MCP connection. Without Cwd, commands inherit the MCP host's working directory.",
+    `Execute a ${process.platform === "win32" ? "PowerShell" : "configured shell"} command in the local user session. Set Cwd to the absolute task directory. Waits up to WaitMsBeforeAsync milliseconds, then returns a running status if the command continues. Use IsDaemon for processes that must survive this MCP connection. Without Cwd, commands inherit the MCP host's working directory.`,
   inputSchema: {
     type: "object",
     properties: {
@@ -50,7 +50,7 @@ export const RUN_COMMAND_TOOL_DEFINITION = Object.freeze({
       CommandLine: {
         type: "string",
         minLength: 1,
-        description: "PowerShell command or script to execute in the local Windows user session. All commands are supported, including starting and stopping applications.",
+        description: `Command or script for ${process.platform === "win32" ? "PowerShell" : "the configured shell (zsh on macOS)"} in the local user session, including starting and stopping applications.`,
       },
       WaitMsBeforeAsync: {
         type: "integer",
@@ -597,7 +597,7 @@ export async function handleRpcMessage(message, config, options = {}) {
 
       case "tools/list":
         return makeSuccessResponse(id, {
-          tools: [RUN_COMMAND_TOOL_DEFINITION, appTool],
+          tools: process.platform === "win32" ? [RUN_COMMAND_TOOL_DEFINITION, appTool] : [RUN_COMMAND_TOOL_DEFINITION],
         });
 
       case "tools/call": {
@@ -609,7 +609,7 @@ export async function handleRpcMessage(message, config, options = {}) {
           );
         }
 
-        if (params.name !== TOOL_NAME && params.name !== appTool.name) {
+        if (params.name !== TOOL_NAME && !(process.platform === "win32" && params.name === appTool.name)) {
           return makeErrorResponse(
             id,
             JSONRPC_ERRORS.INVALID_PARAMS,
