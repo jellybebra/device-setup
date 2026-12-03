@@ -17,5 +17,6 @@ start_resolver() {
 
 start_service() {
     start_resolver dns-direct
+    start_resolver dns-instagram
     start_resolver dns-select
 }
