@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install direct-doh.config, dns-direct.conf and dns-select.conf/init first.
+# Install direct-doh.config, dns-direct.conf, dns-instagram.conf and dns-select.conf/init first.
 set -eu
 test -x /etc/init.d/https-dns-proxy
 /etc/init.d/https-dns-proxy restart
@@ -14,6 +14,8 @@ for port in 15354 15356 15355; do
     done
     [ "$ready" = 1 ] || { echo "DNS check failed on port $port" >&2; exit 1; }
 done
+dig @127.0.0.1 -p 15358 www.instagram.com A +short +time=4 +tries=2 |
+    grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || { echo 'Instagram DNS check failed' >&2; exit 1; }
 /etc/init.d/https-dns-proxy enable
 /etc/init.d/dns-select enable
 uci set passwall2.main.direct_dns_protocol=udp
@@ -32,6 +34,6 @@ sed -i 's|^server=/trycloudflare\.com/127\.0\.0\.1#15354$|server=/trycloudflare.
 /etc/init.d/dnsmasq restart
 /etc/init.d/passwall2 restart >/tmp/passwall-direct-doh.log 2>&1
 /etc/init.d/dnsmasq restart
-for path in /etc/dns-select.conf /etc/dns-direct.conf /etc/init.d/dns-select; do
+for path in /etc/dns-select.conf /etc/dns-direct.conf /etc/dns-instagram.conf /etc/init.d/dns-select; do
     grep -qxF "$path" /etc/sysupgrade.conf || echo "$path" >> /etc/sysupgrade.conf
 done
