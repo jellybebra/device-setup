@@ -14,12 +14,12 @@ TR3000 другая разметка flash. Образ, разделы загр�
 | Discord | Приложение, обновления и Gateway идут напрямую с профилем `general`. Для голосового WebSocket сохраняются исходные имя и порт. Голосовой UDP идёт напрямую. |
 | Fluxer | Для всех устройств в LAN управляющее соединение с медиасерверами `*.fluxer.media` на TCP/443 идёт через VLESS. Голос и видео по UDP, а также резервный транспорт на TCP/7881 используют прямой маршрут. |
 | Сайты за Cloudflare | Для прямого HTTPS на TCP/443 к опубликованным IPv4-префиксам Cloudflare Cudy применяет `general`. Клиент соединяется с адресом сайта из DNS. Явные маршруты отдельных приложений в PassWall2 имеют приоритет. |
-| Twitch | Только `gql.twitch.tv` и `usher.ttvnw.net` используют VLESS. Сайт и серверы видеосегментов идут напрямую. |
+| Twitch | Только `gql.twitch.tv` и `usher.ttvnw.net` используют VLESS. Сайт и серверы видеосегментов идут напрямую. Для HTTPS на `playlist.ttvnw.net`, `hls.ttvnw.net` и `hls.live-video.net` применяется профиль zapret2 `general`. |
 | Pinterest | Пины, короткие ссылки `pin.it` и картинки `i.pinimg.com` выходят по общему прямому маршруту. При проверке с компьютера в LAN соединения к адресам Pinterest были видны на WAN роутера. |
 | Vercel | Для сайтов на общем IP `216.150.1.1` Cudy меняет адрес назначения на `216.150.16.1`. Соединение идёт напрямую, имя сайта сохраняется. |
 | Cloudflare Tunnel | С ПК без собственного VPN соединения HTTP/2 и QUIC выходят с Cudy к Cloudflare на порт 7844. Сервер 3x-ui в этом пути не участвует. |
 | Telegram, OpenAI, Anthropic, Notion | Через VLESS по правилам PassWall2. Для вложений, CDN и соединений без доменного имени важны отдельные правила. |
-| Google AI Studio и Antigravity | Сайт AI Studio, Gemini API, служебные домены Playground и запросы Antigravity к `daily-cloudcode-pa.googleapis.com` используют тот же выход VLESS, что и OpenAI, по TCP и QUIC. Через этот же выход идёт `accounts.google.com`, в том числе при входе в другие сервисы Google. |
+| Google AI Studio и Antigravity | Сайт AI Studio, Gemini API, служебные домены Playground и запросы Antigravity к `daily-cloudcode-pa.googleapis.com` используют тот же выход VLESS, что и OpenAI, по TCP и QUIC. Через этот же выход идут `accounts.google.com`, `cloudcode-pa.googleapis.com`, `aicode.googleapis.com`, `www.googleapis.com` и `play.googleapis.com`, включая обращения других приложений к этим именам. |
 
 Общий маршрут PassWall2 — прямой. Пустое правило, назначенное на VPN, способно перехватить весь оставшийся
 трафик. Правила Cloudflare охватывают опубликованные диапазоны сети. Сайты с собственными адресами могут

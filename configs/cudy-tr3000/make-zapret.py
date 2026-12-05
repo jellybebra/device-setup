@@ -63,6 +63,7 @@ def main():
             f'--filter-tcp=443 --hostlist-domains=trycloudflare.com {exclusions} --payload=tls_client_hello --lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
             f'--filter-tcp=7844 --ipset={base}/ipset/cloudflare.txt {exclusions} --payload=tls_client_hello --lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
             f'--filter-udp=7844 --filter-l7=quic --ipset={base}/ipset/cloudflare.txt {exclusions} --payload=quic_initial --lua-desync=fake:blob=flow_quic:repeats=6',
+            f'--filter-tcp=443 --hostlist-domains=playlist.ttvnw.net,hls.ttvnw.net,hls.live-video.net {exclusions} {general_tls}',
             f'--filter-tcp=443 --hostlist-domains={WEB_GENERAL} {exclusions} {general_tls}',
             f'--filter-tcp=443 --ipset={base}/ipset/cloudflare.txt {exclusions} {general_tls}',
             f'--filter-tcp=8443 --ipset={base}/ipset/cloudflare.txt {exclusions} --payload=tls_client_hello --lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
