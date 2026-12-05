@@ -17,15 +17,22 @@ DOMAINS = (
     'alkalimakersuiteapplets.pa.clients6.google.com',
 )
 
+EXACT_DOMAINS = (
+    'cloudcode-pa.googleapis.com', 'aicode.googleapis.com',
+    'www.googleapis.com', 'play.googleapis.com',
+)
+
 
 def settings():
     node = current('split.AI')
     group = current('split.shunt_group')
     if not node or current(f'{node}.protocol') != 'vless' or not group:
         raise SystemExit('Expected a VLESS node for AI and an active shunt group')
+    domains = [f'domain:{name}' for name in DOMAINS]
+    domains.extend(f'full:{name}' for name in EXACT_DOMAINS)
     rule = {
         'remarks': 'Google AI Studio', 'group': group, 'network': 'tcp,udp',
-        'domain_list': '\n'.join(f'domain:{d}' for d in DOMAINS),
+        'domain_list': '\n'.join(domains),
     }
     return {
         'AIStudio': 'shunt_rules', **{f'AIStudio.{k}': v for k, v in rule.items()},
