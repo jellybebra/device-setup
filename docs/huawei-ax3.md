@@ -13,8 +13,7 @@
   переносятся.
 - Cloudflare Tunnel идёт через VLESS. При сниффинге сохраняется IP, выбранный `cloudflared`.
   [Служба и перехват портов](../configs/huawei-ax3/mvp-service.sh) ·
-  [Шаблон профиля](../configs/huawei-ax3/profile.example.json) ·
-  [Клиентские исключения](v2rayn-routing.md#cloudflare-tunnel)
+  [Шаблон профиля](../configs/huawei-ax3/profile.example.json)
 
 ## Совместимость и границы
 

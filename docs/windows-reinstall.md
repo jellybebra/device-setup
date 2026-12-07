@@ -1,6 +1,6 @@
 # Приложения рабочего ПК с Windows
 
-Первыми нужны Google Chrome, v2rayN, AMD Software: Adrenalin Edition и ChatGPT.
+Первыми нужны Google Chrome, AMD Software: Adrenalin Edition и ChatGPT.
 
 | Назначение | Приложения |
 | --- | --- |
