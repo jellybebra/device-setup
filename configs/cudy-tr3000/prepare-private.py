@@ -2,6 +2,22 @@
 import argparse
 import json
 from pathlib import Path
+import tempfile
+
+from service_routes import SERVICES, rule_options, split_options
+
+
+def write_private(path, text):
+    # Stage in a new 0600 file even when replacing an older, less private copy.
+    stream = tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n',
+                                         dir=path.parent, delete=False)
+    staged = Path(stream.name)
+    try:
+        with stream:
+            stream.write(text)
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def section(kind, name, values):
@@ -44,7 +60,7 @@ def main():
     })
     dns['routing'] = {'rules': [{'type': 'field', 'inboundTag': ['dns-forward'],
                                 'outboundTag': 'dns-tcp'}]}
-    (root / 'vpn-dns.json').write_text(json.dumps(dns, indent=2), newline='\n')
+    write_private(root / 'vpn-dns.json', json.dumps(dns, indent=2))
 
     config = section('global', 'main', {
         'enabled': 0, 'node': 'split', 'node_socks_port': 1070,
@@ -77,6 +93,7 @@ def main():
         'default_node': '_direct', 'domainStrategy': 'IPIfNonMatch', 'domainMatcher': 'hybrid',
         'write_ipset_direct': 1, 'enable_geoview_ip': 1, 'shunt_group': 'Custom',
         'Telegram': 'vpn', 'AI': 'vpn', 'Notion': 'vpn', 'FluxerSignal': 'vpn',
+        **split_options('vpn'),
     })
     config += section('shunt_rules', 'FluxerSignal', {
         'remarks': 'Fluxer voice signaling', 'group': 'Custom',
@@ -94,6 +111,8 @@ def main():
         'remarks': 'Notion including images', 'group': 'Custom', 'network': 'tcp,udp',
         'domain_list': '\n'.join('domain:' + d for d in ['notion.com','notion.so','notion.site','notionusercontent.com','notion-static.com']),
     })
+    for name in SERVICES:
+        config += section('shunt_rules', name, rule_options(name, 'Custom'))
     config += section('shunt_rules', 'VPNFallback', {
         'remarks': 'Manual VPN exceptions', 'group': 'Custom', 'network': 'tcp,udp',
         'domain_list': '# Add only domains that fail tested zapret2 strategies.',
@@ -103,8 +122,8 @@ def main():
         'network': 'tcp,udp',
         'ip_list': Path(__file__).with_name('cloudflare-ipv4.txt').read_text().strip(),
     })
-    (root / 'passwall2.conf').write_text(config, encoding='utf-8', newline='\n')
-    (root / 'vpn-host.txt').write_text(node['address'] + '\n', newline='\n')
+    write_private(root / 'passwall2.conf', config)
+    write_private(root / 'vpn-host.txt', node['address'] + '\n')
     print('Prepared private DNS and PassWall2 configuration; routing remains disabled.')
 
 

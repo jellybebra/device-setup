@@ -22,10 +22,12 @@ uci set passwall2.split.PortWatch_fakedns=1
 [ -n "$(uci changes passwall2)" ] || exit 0
 umask 077
 backup=$(mktemp -d /root/portwatch-routing-backup.XXXXXX)
-cp -p /etc/config/passwall2 "$backup/passwall2"
+cp /etc/config/passwall2 "$backup/passwall2"
 echo "Backup: $backup/passwall2"
 uci commit passwall2
 trap - EXIT
+# lease2hosts must create files readable by dnsmasq after it drops privileges.
+umask 022
 if ! /etc/init.d/passwall2 restart || ! /etc/init.d/dnsmasq restart; then
     cp -p "$backup/passwall2" /etc/config/passwall2
     /etc/init.d/passwall2 restart

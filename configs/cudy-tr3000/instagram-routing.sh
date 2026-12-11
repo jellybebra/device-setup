@@ -21,6 +21,8 @@ for rule in InstagramPC Instagram; do
     done
 done
 restart() {
+    # lease2hosts must create files readable by the unprivileged dnsmasq.
+    umask 022
     /etc/init.d/passwall2 restart && /etc/init.d/dnsmasq restart
 }
 verify() {
@@ -47,7 +49,7 @@ fi
 
 umask 077
 backup=$(mktemp -d /root/instagram-routing-backup.XXXXXX)
-cp -p /etc/config/passwall2 "$backup/passwall2"
+cp /etc/config/passwall2 "$backup/passwall2"
 uci commit passwall2
 trap - EXIT
 if ! restart || ! verify; then

@@ -1,0 +1,129 @@
+"""Offline tests for generated PassWall2 configuration and standalone updates."""
+import importlib.util
+import json
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Record the actual UCI arguments (including multiline domain lists) and masks.
+MOCKS = r"""
+uci() {
+    case "$1" in
+        get) case "$2" in
+            *.main.node) echo split ;;
+            *.main.client_proxy) echo 1 ;;
+            *.split.protocol) echo _shunt ;;
+            *.split.default_node) echo _direct ;;
+            *.split.shunt_group) echo Custom ;;
+            *.split.AI) echo vpn ;;
+            *.vpn.protocol) echo vless ;;
+            *.AI.domain_list) echo domain:chatgpt.com ;;
+        esac ;;
+        set|delete) printf '%s\0' "$2" >> changes ;;
+        changes) if test -s changes; then echo pending; fi ;;
+    esac
+}
+passwall2() { umask >> masks; }
+dnsmasq() { umask >> masks; }
+zapret2() { :; }
+python3() { cat >/dev/null; }
+"""
+
+
+def render(root):
+    node = {'address': 'vpn.example.com', 'port': 443, 'uuid': 'test', 'params': {}}
+    dns = {'inbounds': [], 'outbounds': [{'streamSettings': {}}]}
+    (root / 'vpn-node.json').write_text(json.dumps(node))
+    (root / 'bootstrap-xray.json').write_text(json.dumps(dns))
+    subprocess.run([sys.executable, '-B', ROOT / 'prepare-private.py', '--state-dir', root],
+                   check=True, capture_output=True, umask=0o022)
+    tokens = iter(shlex.split((root / 'passwall2.conf').read_text()))
+    config = {}
+    for kind in tokens:
+        if kind == 'config':
+            section_type, section = next(tokens), next(tokens)
+            config[section] = section_type
+        else:
+            name, value = next(tokens), next(tokens)
+            config[f'{section}.{name}'] = value
+    return config
+
+
+class RoutingTests(unittest.TestCase):
+    def test_check_all_routes_uses_live_ai_node_without_writes(self):
+        spec = importlib.util.spec_from_file_location('ai_update', ROOT / 'ai-studio-vpn.py')
+        app = importlib.util.module_from_spec(spec)
+        with patch.object(sys, 'path', [str(ROOT), *sys.path]):
+            spec.loader.exec_module(app)
+        with tempfile.TemporaryDirectory() as tmp:
+            config = render(Path(tmp))
+        config['split.AI'] = 'another'
+        config['another.protocol'] = 'vless'
+        with patch.object(app, 'current', side_effect=config.get), \
+                patch.object(sys, 'argv', ['ai-studio-vpn.py', '--all', '--check']), \
+                patch.object(app.subprocess, 'check_output', return_value=b''), \
+                patch.object(app.subprocess, 'run') as mutation, patch('builtins.print'):
+            with self.assertRaisesRegex(SystemExit, 'split.PortWatch'):
+                app.main()
+            for name in app.SERVICES:
+                config['split.' + name] = 'another'
+            app.main()
+            mutation.assert_not_called()
+
+    def test_render_replaces_old_public_files_and_keeps_routing_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = [root / name for name in ('vpn-dns.json', 'passwall2.conf', 'vpn-host.txt')]
+            for path in files:
+                path.touch()
+                path.chmod(0o644)
+            config = render(root)
+            for path in files:
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(config['main.enabled'], '0')
+            self.assertEqual(config['split.default_node'], '_direct')
+            self.assertNotIn('split.Cloudflare', config)
+            self.assertEqual(config['split.fakedns'], '1')
+            for name in ('AIStudio', 'TwitchPlayback', 'PortWatch', 'OfficeSetup'):
+                self.assertEqual(config['split.' + name], config['split.AI'])
+                self.assertEqual(config[f'split.{name}_fakedns'], '1')
+            self.assertIn('domain:daily-cloudcode-pa.googleapis.com', config['AIStudio.domain_list'])
+
+    def test_private_backups_and_readable_dhcp_hosts(self):
+        for script in ('portwatch-routing', 'office-routing', 'twitch-routing',
+                       'instagram-routing', 'chatgpt-cdn-vpn', 'notion-vpn'):
+            with self.subTest(script=script), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                config = render(root)
+                (root / 'config').write_text('private')
+                source = (ROOT / f'{script}.sh').read_text()
+                source = source.replace('/etc/init.d/', '').replace('/etc/config/passwall2', 'config')
+                source = source.replace('/root/', './').replace('/tmp/', './')
+                subprocess.run(['sh', '-c', MOCKS + source], cwd=root, check=True,
+                               capture_output=True, umask=0o077)
+                masks = (root / 'masks').read_text().splitlines()
+                self.assertEqual([int(mask, 8) for mask in masks], [0o022, 0o022])
+                backup, = root.glob('*backup.*/passwall2')
+                self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+                for log in root.glob('*.log'):
+                    self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+                if script in ('portwatch-routing', 'office-routing', 'twitch-routing'):
+                    for change in (root / 'changes').read_text().rstrip('\0').split('\0'):
+                        key, value = change.removeprefix('passwall2.').split('=', 1)
+                        self.assertEqual(config[key], value, key)
+
+    def test_legacy_cloudflare_override_requires_explicit_opt_in(self):
+        source = (ROOT / 'cloudflare-vpn.sh').read_text()
+        result = subprocess.run(['sh', '-c', MOCKS + source], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('--route-all-cloudflare', result.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Install direct-doh.config, dns-direct.conf, dns-instagram.conf and dns-select.conf/init first.
 set -eu
+test -z "$(uci changes passwall2)"
+test -z "$(uci changes dhcp)"
 test -x /etc/init.d/https-dns-proxy
 /etc/init.d/https-dns-proxy restart
 /etc/init.d/dns-select restart
@@ -20,7 +22,7 @@ dig @127.0.0.1 -p 15358 www.instagram.com A +short +time=4 +tries=2 |
 /etc/init.d/dns-select enable
 uci set passwall2.main.direct_dns_protocol=udp
 uci set passwall2.main.direct_dns='127.0.0.1:15355'
-uci -q delete passwall2.split.Cloudflare || true
+# Do not change any explicit Cloudflare routing override during a DNS update.
 # Remove only the old endpoint override and superseded default resolvers.
 uci -q del_list dhcp.@dnsmasq[0].server="/$vpn_host/192.168.60.1" || true
 uci set dhcp.@dnsmasq[0].noresolv=1
@@ -31,8 +33,13 @@ uci add_list dhcp.@dnsmasq[0].server='127.0.0.1#15355'
 uci commit passwall2
 uci commit dhcp
 sed -i 's|^server=/trycloudflare\.com/127\.0\.0\.1#15354$|server=/trycloudflare.com/127.0.0.1#15355|' /etc/dnsmasq.conf
+umask 022
 /etc/init.d/dnsmasq restart
-/etc/init.d/passwall2 restart >/tmp/passwall-direct-doh.log 2>&1
+umask 077
+{
+    umask 022
+    /etc/init.d/passwall2 restart
+} >/tmp/passwall-direct-doh.log 2>&1
 /etc/init.d/dnsmasq restart
 for path in /etc/dns-select.conf /etc/dns-direct.conf /etc/dns-instagram.conf /etc/init.d/dns-select; do
     grep -qxF "$path" /etc/sysupgrade.conf || echo "$path" >> /etc/sysupgrade.conf

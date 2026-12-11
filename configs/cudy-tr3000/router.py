@@ -1,31 +1,60 @@
 """Task-local SSH helper. Credentials and host keys are never stored in Git."""
 import argparse
 import json
+import os
 import shlex
+import tempfile
+from contextlib import closing
 from pathlib import Path
 
 import paramiko
 from recover_lan import connect, command
 
 
-def transfer(transport, shell, source=None, destination=None):
-    channel = transport.open_session(timeout=10)
-    channel.settimeout(120)
-    channel.exec_command(shell)
-    if source:
-        with source.open('rb') as stream:
-            while chunk := stream.read(65536):
-                channel.sendall(chunk)
-        channel.shutdown_write()
-    if destination:
-        with destination.open('wb') as stream:
-            while chunk := channel.recv(65536):
-                stream.write(chunk)
-    else:
-        channel.makefile('rb').read()
+def check_transfer(channel):
     errors = channel.makefile_stderr('rb').read().decode(errors='replace')
     if channel.recv_exit_status():
-        raise RuntimeError(errors)
+        raise RuntimeError(errors or 'Router transfer failed')
+
+
+def upload(transport, source, remote):
+    # A broken SSH connection may look like an ordinary EOF to cat.
+    with source.open('rb') as stream, closing(transport.open_session(timeout=10)) as channel:
+        size = os.fstat(stream.fileno()).st_size
+        channel.settimeout(120)
+        channel.exec_command(f"""set -eu
+umask 077
+target={shlex.quote(remote)}
+case "$target" in -*) target="./$target";; esac
+test ! -L "$target" && {{ test ! -e "$target" || test -f "$target"; }} || exit 1
+tmp=$(mktemp "$target.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+if [ -e "$target" ]; then cp -p "$target" "$tmp"; fi
+cat > "$tmp"
+test "$(wc -c < "$tmp")" -eq {size}
+mv -f "$tmp" "$target"
+""")
+        while chunk := stream.read(65536):
+            channel.sendall(chunk)
+        channel.shutdown_write()
+        channel.makefile('rb').read()
+        check_transfer(channel)
+
+
+def download(transport, remote, destination):
+    with closing(transport.open_session(timeout=10)) as channel:
+        channel.settimeout(120)
+        channel.exec_command('cat < ' + shlex.quote(remote))
+        stream = tempfile.NamedTemporaryFile(dir=destination.parent, delete=False)
+        staged = Path(stream.name)
+        try:
+            with stream:
+                while chunk := channel.recv(65536):
+                    stream.write(chunk)
+                check_transfer(channel)
+            staged.replace(destination)
+        finally:
+            staged.unlink(missing_ok=True)
 
 
 def main():
@@ -63,11 +92,11 @@ def main():
             print(command(transport, 'sh -s', args.script.read_text(encoding='utf-8')))
         elif args.upload:
             local, remote = args.upload
-            transfer(transport, 'umask 077; cat > ' + shlex.quote(remote), source=Path(local))
+            upload(transport, Path(local), remote)
             print('Uploaded', Path(local).name)
         else:
             remote, local = args.download
-            transfer(transport, 'cat ' + shlex.quote(remote), destination=Path(local))
+            download(transport, remote, Path(local))
             print('Downloaded', Path(local).name)
     finally:
         transport.close()

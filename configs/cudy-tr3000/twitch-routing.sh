@@ -26,11 +26,16 @@ uci set passwall2.split.TwitchPlayback_fakedns=1
 [ -n "$(uci changes passwall2)" ] || exit 0
 umask 077
 backup=$(mktemp -d /root/twitch-routing-backup.XXXXXX)
-cp -p /etc/config/passwall2 "$backup/passwall2"
+cp /etc/config/passwall2 "$backup/passwall2"
 uci commit passwall2
 trap - EXIT
-if ! /etc/init.d/passwall2 restart >/tmp/passwall-twitch-restart.log 2>&1; then
+restart() {
+    # Keep the log private but let lease2hosts create dnsmasq-readable files.
+    umask 022
+    /etc/init.d/passwall2 restart && /etc/init.d/dnsmasq restart
+}
+if ! restart >/tmp/passwall-twitch-restart.log 2>&1; then
     cp -p "$backup/passwall2" /etc/config/passwall2
-    /etc/init.d/passwall2 restart
+    restart
     exit 1
 fi
