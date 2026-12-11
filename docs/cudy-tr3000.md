@@ -9,6 +9,8 @@ TR3000 другая разметка flash. Образ, разделы загр�
 | Назначение | Маршрут |
 | --- | --- |
 | Большинство сайтов | Напрямую. Для YouTube применяется профиль zapret2. |
+| RuTracker | Для HTTPS на `rutracker.net` и `rutracker.org` используется прямой маршрут с профилем zapret2 `hostfakesplit`. |
+| PortWatch VI | PassWall2 направляет `portwatch-vi.xyz` через VLESS для всех устройств за Cudy. [Скрипт настройки](../configs/cudy-tr3000/portwatch-routing.sh) |
 | Установщик Microsoft Office | Click-to-Run получает конфигурацию региона у `ecs.office.com` и загружает установочные пакеты через VLESS. |
 | Instagram | Сайт, API, короткие ссылки и медиасерверы используют прямой маршрут с zapret2. DNS роутера возвращает публичные IPv4-адреса Meta. |
 | X | Сайт, API и ресурсы Twimg используют адреса из обычного DNS. Для HTTPS на этих именах действует профиль Flowseal `general`. |
