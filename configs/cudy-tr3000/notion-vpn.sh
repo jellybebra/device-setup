@@ -8,6 +8,9 @@ test "$(uci get "passwall2.$node.protocol")" = 'vless'
 group=$(uci get passwall2.split.shunt_group)
 test -n "$group"
 test -z "$(uci changes passwall2)"
+if [ -x /opt/xray/cudy-routes ] && [ "$(uci -q get passwall2.split.Notion)" = "$node" ]; then
+    exec /opt/xray/cudy-routes vpn --group Notion notion.com notion.so notion.site notionusercontent.com notion-static.com
+fi
 umask 077
 backup=$(mktemp -d /root/notion-routing-backup.XXXXXX)
 cp /etc/config/passwall2 "$backup/passwall2"

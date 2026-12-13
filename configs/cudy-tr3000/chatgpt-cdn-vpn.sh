@@ -30,6 +30,13 @@ cp -p "$exclude" "$backup/exclude-hosts.txt"
 echo "Backup: $backup"
 grep -qxF chatgpt.site "$exclude" || echo chatgpt.site >> "$exclude"
 [ "$updated" != "$domains" ] || exit 0
+if [ -x /opt/xray/cudy-routes ]; then
+    if /opt/xray/cudy-routes vpn full:cdn.openaimerge.com domain:chatgpt.site; then
+        exit 0
+    fi
+    cp -p "$backup/exclude-hosts.txt" "$exclude"
+    exit 1
+fi
 if ! uci set passwall2.AI.domain_list="$updated" || ! uci commit passwall2; then
     cp -p "$backup/exclude-hosts.txt" "$exclude"
     uci revert passwall2

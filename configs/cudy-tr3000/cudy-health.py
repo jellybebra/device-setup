@@ -110,8 +110,12 @@ def main():
                         help='Restore a missing public address of the allowed test cache')
     args = parser.parse_args()
     failed = False
-    for name, check in [('VPN', relay), ('Firewall', queues), ('DHCP', dhcp_names),
-                        ('DNS', dns), ('Exits', exits)]:
+    checks = [('VPN', relay), ('Firewall', queues), ('DHCP', dhcp_names),
+              ('DNS', dns), ('Exits', exits)]
+    tool = Path('/opt/xray/cudy-routes')
+    if tool.exists():
+        checks.append(('Live routes', lambda: output(str(tool), 'status').strip()))
+    for name, check in checks:
         try:
             print(f'OK {name}  {check()}')
         except (OSError, KeyError, ValueError, subprocess.SubprocessError) as error:

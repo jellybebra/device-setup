@@ -1,0 +1,123 @@
+"""Synthetic Cudy routing tests. No network, root or UCI needed."""
+import copy
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch, call
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import live_routes as live
+
+
+def export(host='example.org'):
+    return f"""package passwall2
+config global 'main'
+    option enabled '1'
+config shunt_rules 'AI'
+    option domain_list 'domain:example.net
+domain:{host}'
+config nodes 'vpn'
+    option protocol 'vless'
+    option password 'test private string'
+"""
+
+
+class LiveRoutes(unittest.TestCase):
+    def setUp(self):
+        self.current = live.snapshot(export())
+        self.state = dict(self.current, base=self.current['values'], pins={})
+        self.desired = live.snapshot(export('example.com'))
+        self.config = {
+            'api': {'listen': live.API, 'tag': 'live-api', 'services': ['RoutingService']},
+            'dns': {'servers': [{'tag': 'dns-in-AI', 'address': 'https://dns.example.org',
+                                 'domains': ['domain:example.net', 'domain:example.org']}]},
+            'outbounds': [{'tag': 'AI:exit', 'protocol': 'vless'}],
+            'routing': {'rules': [
+                {'outboundTag': 'AI:exit', 'inboundTag': ['dns-in-AI']},
+                {'outboundTag': 'AI:exit', 'ruleTag': 'AI', 'network': 'tcp,udp',
+                 'domains': ['domain:example.net', 'domain:example.org']},
+                {'outboundTag': 'direct', 'ruleTag': 'default', 'port': '1-65535'}]}}
+
+    def test_hot_then_restore(self):
+        candidate, servers, changed = live.plan(self.config, self.state, self.desired)
+        self.assertEqual(changed, {'domain:example.org', 'domain:example.com'})
+        self.assertEqual(servers, 'server=/example.com/127.0.0.1#15353\nserver=/example.org/127.0.0.1#2003\n')
+        self.assertEqual(candidate['routing']['rules'][0], self.config['routing']['rules'][0])
+        self.assertEqual(candidate['routing']['rules'][-1], self.config['routing']['rules'][-1])
+        self.assertNotEqual(candidate['routing']['rules'][1]['ruleTag'], 'AI')
+        restored, servers, _ = live.plan(candidate, dict(self.state, values=self.desired['values']), self.current)
+        self.assertEqual((restored, servers), (self.config, ''))
+
+    def test_reject_unsafe_or_structural_edits(self):
+        self.assertNotIn('private', str(self.state))
+        for bad in ['example.net', 'foo/#/127.0.0.1', 'a\nserver=foo', 'sub.example.net', '127.0.0.1']:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                live.plan(self.config, self.state, live.snapshot(export(bad)))
+        for text in [export().replace('vless', 'freedom'), export().replace('enabled', 'disabled'),
+                     export().replace('domain:example.org', 'geosite:telegram')]:
+            with self.assertRaises(ValueError):
+                live.plan(self.config, self.state, live.snapshot(text))
+        bad = copy.deepcopy(self.config)
+        bad['dns']['servers'][0]['address'] = 'fakedns'
+        with self.assertRaises(ValueError):
+            live.plan(bad, self.state, self.desired)
+
+    def test_nft_batch_retains_shared_addresses(self):
+        item = ['AI', ['192.0.2.1', '192.0.2.2']]
+        with patch.object(live, 'run') as command:
+            live.update_sets({'a': item, 'b': item}, {'b': ['AI', ['192.0.2.1', '192.0.2.3']]})
+            command.assert_called_once_with('nft', '-f', '-', data=(
+                'delete element inet passwall2 psw2_split_AI { 192.0.2.2 }\n'
+                'add element inet passwall2 psw2_split_AI { 192.0.2.3 }\n'))
+
+    def test_reload_without_changes_is_a_noop_but_restart_still_works(self):
+        args = SimpleNamespace(action='auto')
+        with patch.object(live, 'STATE') as state, patch.object(live, 'CONFIG') as config, \
+                patch.object(live, 'current', return_value=self.current) as current, \
+                patch.object(live, 'verify') as verify, patch.object(live, 'update') as update, \
+                patch.dict(os.environ, CUDY_LIVE_RELOAD='1'), patch('builtins.print'):
+            state.read_text.return_value = json.dumps(self.state)
+            config.read_text.return_value = json.dumps(self.config)
+            self.assertIsNone(live.execute(args))
+            verify.assert_called_once()
+            current.return_value = dict(self.current, shape='another node')
+            self.assertEqual(live.execute(args), live.COLD)
+            current.return_value = self.current
+            del os.environ['CUDY_LIVE_RELOAD']
+            self.assertEqual(live.execute(args), live.COLD)
+            current.return_value = self.desired
+            self.assertIsNone(live.execute(args))
+            update.assert_called_once_with(self.config, self.state, self.desired, True)
+
+    def test_full_host_preserves_dns_for_subdomains(self):
+        target = copy.deepcopy(self.current)
+        target['values']['AI'] += '\nfull:host.example.com'
+        _, servers, _ = live.plan(self.config, self.state, target)
+        self.assertEqual(servers, 'server=/host.example.com/127.0.0.1#15353\n'
+                                  'server=/*.host.example.com/127.0.0.1#2002\n')
+
+    def test_rollback_after_dns_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            servers = Path(tmp) / 'servers'
+            servers.write_text('old')
+            with patch.object(live, 'SERVERS', servers), patch.object(live, 'verify'), \
+                    patch.object(live, 'current', return_value=self.current), \
+                    patch.object(live, 'dns_pid'), patch.object(live, 'pin_changes', return_value={'new': []}), \
+                    patch.object(live, 'update_sets') as nft, patch.object(live, 'apply_rules') as apply, \
+                    patch.object(live, 'reload_dns', side_effect=[RuntimeError('test'), None]) as dns, \
+                    patch.object(live, 'commit') as commit:
+                with self.assertRaisesRegex(RuntimeError, 'test'):
+                    live.update(self.config, self.state, self.desired, external=False)
+                commit.assert_not_called()
+                self.assertEqual(dns.call_args, call('old'))
+                self.assertEqual(nft.call_args_list, [call({}, {'new': []}), call({'new': []}, {})])
+                self.assertEqual(apply.call_count, 2)
+                self.assertEqual(apply.call_args, call(self.config))
+
+
+if __name__ == '__main__':
+    unittest.main()

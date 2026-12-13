@@ -106,6 +106,7 @@ class RoutingTests(unittest.TestCase):
                 source = (ROOT / f'{script}.sh').read_text()
                 source = source.replace('/etc/init.d/', '').replace('/etc/config/passwall2', 'config')
                 source = source.replace('/root/', './').replace('/tmp/', './')
+                source = source.replace('/opt/xray/cudy-routes', './cudy-routes')
                 if script == 'chatgpt-cdn-vpn':
                     source = source.replace('/opt/zapret2/ipset/', './')
                     (root / 'exclude-hosts.txt').write_text('chatgpt.com\n')
