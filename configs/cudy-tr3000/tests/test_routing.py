@@ -90,6 +90,7 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual(config['split.default_node'], '_direct')
             self.assertNotIn('split.Cloudflare', config)
             self.assertEqual(config['split.fakedns'], '1')
+            self.assertIn('domain:chatgpt.site', config['AI.domain_list'].splitlines())
             for name in ('AIStudio', 'TwitchPlayback', 'PortWatch', 'OfficeSetup'):
                 self.assertEqual(config['split.' + name], config['split.AI'])
                 self.assertEqual(config[f'split.{name}_fakedns'], '1')
@@ -105,12 +106,20 @@ class RoutingTests(unittest.TestCase):
                 source = (ROOT / f'{script}.sh').read_text()
                 source = source.replace('/etc/init.d/', '').replace('/etc/config/passwall2', 'config')
                 source = source.replace('/root/', './').replace('/tmp/', './')
+                if script == 'chatgpt-cdn-vpn':
+                    source = source.replace('/opt/zapret2/ipset/', './')
+                    (root / 'exclude-hosts.txt').write_text('chatgpt.com\n')
                 subprocess.run(['sh', '-c', MOCKS + source], cwd=root, check=True,
                                capture_output=True, umask=0o077)
                 masks = (root / 'masks').read_text().splitlines()
                 self.assertEqual([int(mask, 8) for mask in masks], [0o022, 0o022])
                 backup, = root.glob('*backup.*/passwall2')
                 self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+                if script == 'chatgpt-cdn-vpn':
+                    domains = (root / 'changes').read_text().rstrip('\0').split('=', 1)[1]
+                    self.assertEqual(domains.splitlines(), [
+                        'domain:chatgpt.com', 'full:cdn.openaimerge.com', 'domain:chatgpt.site'])
+                    self.assertEqual((root / 'exclude-hosts.txt').read_text(), 'chatgpt.com\nchatgpt.site\n')
                 for log in root.glob('*.log'):
                     self.assertEqual(log.stat().st_mode & 0o777, 0o600)
                 if script in ('portwatch-routing', 'office-routing', 'twitch-routing'):

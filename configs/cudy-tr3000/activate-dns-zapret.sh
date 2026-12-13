@@ -12,7 +12,7 @@ printf '%s\n' "$answers" > "$base/ipset/vpn-endpoints.txt"
 {
     echo "$vpn_host"
     printf '%s\n' telegram.org t.me telegram.me telegram.dog tdesktop.com telegra.ph telesco.pe
-    printf '%s\n' openai.com chatgpt.com oaistatic.com oaiusercontent.com anthropic.com claude.ai
+    printf '%s\n' openai.com chatgpt.com chatgpt.site oaistatic.com oaiusercontent.com anthropic.com claude.ai
 } > "$base/ipset/exclude-hosts.txt"
 uci set dhcp.@dnsmasq[0].noresolv=1
 uci -q del_list dhcp.@dnsmasq[0].server="/$vpn_host/192.168.60.1" || true
