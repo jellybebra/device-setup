@@ -76,3 +76,13 @@ iOS (только когда скажу заливать): собирай Releas
 
 Приложения macOS открывай командой `open -a 'Имя приложения'`. Перед сообщением об успехе проверяй фактический результат. Статус `running` означает только, что процесс продолжает выполняться. Ограничения встроенного `run_command` оценивай по его результату отдельно от возможностей MCP `host-command`.
 <!-- antigravity-macos:end -->
+
+<!-- codex-tools:start -->
+### Добавлено Codex для своей работы на macOS и Windows
+
+- Для разовых задач сначала используй готовые инструменты. В Codex пути к встроенным Python и Node.js можно получить через `load_workspace_dependencies`. Для PDF и таблиц проверь встроенный Python, для браузера — встроенный Node.js Playwright и совместимый Chromium.
+- Локальные утилиты на macOS — `~/.local/share/codex-tools/codex-tools`, на Windows в PowerShell — `& "$HOME\.local\share\codex-tools\codex-tools.cmd"`. Если утилита установлена, используй `window-info --app ИМЯ`, `window-screenshot ID full.png --preview small.png`, `image-preview input.png small.png`, на Mac ещё `ios-screenshot UDID full.png --preview small.png`. Выбирай новые имена файлов в папке задачи.
+- Рядом с утилитой есть Python 3.12 в `.venv/bin/python` или `.venv\Scripts\python.exe` с Pillow, NumPy, Matplotlib, fontTools, requests, curl-cffi и aioquic. Для других разовых зависимостей сначала проверяй кэш uv, если подходит доступная версия. При промахе кэша догрузи недостающее. Не запускай повторно уже выполнившийся скрипт.
+- В Rust-проектах без собственного wrapper используй подкоманду `cargo` этой утилиты для сборки и тестов с sccache. Зависимости и данные проекта оставляй в отдельном worktree согласно его lock-файлам. При обычной уборке сохраняй общие кэши и установленные утилиты.
+- Если утилит нет, продолжай штатными средствами. Установка и обновление описаны в [device-setup/docs/codex-tools.md](https://github.com/jellybebra/device-setup/blob/main/docs/codex-tools.md).
+<!-- codex-tools:end -->

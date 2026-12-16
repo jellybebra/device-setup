@@ -1,0 +1,19 @@
+[project]
+name = "device-setup-codex-tools"
+version = "1.0.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "aioquic==1.9.3",
+    "certifi",
+    "curl-cffi==0.17.0",
+    "fonttools",
+    "matplotlib",
+    "numpy",
+    "pillow==13.0.0",
+    "psutil; sys_platform == 'win32'",
+    "requests==2.34.2",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin'", "sys_platform == 'win32'"]

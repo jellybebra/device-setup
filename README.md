@@ -16,3 +16,5 @@
 
 **macOS:** [действие Finder для скачанных приложений](docs/macos.md),
 [команды Antigravity на macOS](docs/antigravity-macos.md).
+
+**Codex:** [окружение Python, снимки окон и кэш Rust на macOS и Windows](docs/codex-tools.md).
