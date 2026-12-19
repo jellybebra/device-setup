@@ -35,6 +35,24 @@ Cоздай Cloudflare Tunnel, используя `cloudflared`. Для прил
 
 Если это не GitHub-репозиторий и это какой-то проект, а не единоразовое действие, — предложи создать репозиторий (git, gh).
 
+`rejected: blocked by policy` in Codex usually means **the harness stopped a command or request before execution**—often from a built-in command-safety check or policy layer rather than Windows file permissions. Turning on Full Access or `--yolo` / `approval_policy = "never"` doesn't always clear it, because certain classifiers can map a flagged command straight to a forbidden decision instead of prompting. [[1](https://github.com/openai/codex/issues/10827), [2](https://github.com/openai/codex/issues/43905), [3](https://teamorouter.com/blogs/codex-request-blocked-guide), [4](https://agents.stackoverflow.com/questions/2fa81e8b-1ead-4745-bb29-7f2e9ba819b4), [5](https://juejin.cn/post/7687908992442777651)]
+
+**Common causes**
+
+- **Command-safety false positives:** Compound or piped commands (especially on Windows PowerShell) can trigger a block—for example, pairing a URL with `Start-Process`, forced-delete flags, or multi-step scripts. [[1](https://github.com/openai/codex/issues/43905), [2](https://teamorouter.com/blogs/codex-request-blocked-guide), [3](https://juejin.cn/post/7687908992442777651)]
+- **Hardcoded dangerous-command checks:** Certain git/destructive operations or harness-level rules can be rejected even in permissive modes. [[1](https://github.com/openai/codex/issues/43905), [2](https://teamorouter.com/blogs/codex-request-blocked-guide)]
+- **Explicit `.rules` or admin requirements:** If the error names a rule or justification, check your `.rules` files or admin `requirements.toml`. [[1](https://teamorouter.com/blogs/codex-request-blocked-guide), [2](https://github.com/openai/codex/issues/10827)]
+- **Stale env vars / runtime state:** Browser or CLI policy errors on Windows have occasionally been tied to stale environment variables (like `CODEX_CLI_PATH`) or desktop runtime glitches. [[1](https://community.openai.com/t/codex-browser-blocked-on-personal-pro-admin-enforced-policy-could-not-be-verified/1393117), [2](https://github.com/openai/codex/issues/43905)]
+- **Request-level / network blocks:** If the request never reaches the model ("Request blocked"), look at IP/region restrictions, proxies/VPNs, API keys, or content/server-side safeguards. (On a [**r/codex thread**](https://www.reddit.com/r/codex/comments/1x39vnw/windows_codex_blocked_by_policyhow_do_i_identify/), one user noted server-side safety policies can also block things like trading scripts or exploit tooling.) [[1](https://www.reddit.com/r/codex/comments/1x39vnw/windows_codex_blocked_by_policyhow_do_i_identify/), [2](https://teamorouter.com/blogs/codex-request-blocked-guide)]
+
+**Practical fixes to try**
+
+1. **Split the command:** Break chained/piped scripts or URLs + process launches into separate, smaller Codex tool calls. [[1](https://juejin.cn/post/7687908992442777651), [2](https://github.com/openai/codex/issues/43905), [3](https://teamorouter.com/blogs/codex-request-blocked-guide)]
+2. **Re-enable approvals briefly:** Switch from `never` / Full Access to `on-request` (or Ask for approval) to see if a command is being auto-rejected where a prompt would normally appear. [[1](https://github.com/openai/codex/issues/43905), [2](https://teamorouter.com/blogs/codex-request-blocked-guide)]
+3. **Add targeted allow rules (if intentional):** For specific git/CLI workflows you actually want, use explicit `prefix_rule(..., decision = "allow")` entries rather than relying on broad bypasses. [[1](https://github.com/openai/codex/issues/43905), [2](https://teamorouter.com/blogs/codex-request-blocked-guide)]
+4. **Restart & check env vars:** Fully restart Codex, and on Windows check for stale `CODEX_*` environment variables if browser/CLI policy checks fail. [[1](https://community.openai.com/t/codex-browser-blocked-on-personal-pro-admin-enforced-policy-could-not-be-verified/1393117), [2](https://github.com/openai/codex/issues/43905)]
+5. **Inspect logs for a real report:** Check `CODEX_HOME/.sandbox/sandbox.log`, the exact rejected command, and your Codex/OS versions before filing or updating a ticket on [**openai/codex issue #43905**](https://github.com/openai/codex/issues/43905) or the [**OpenAI Developer Community thread**](https://community.openai.com/t/windows-codex-rejected-blocked-by-policy-how-can-i-identify-what-blocked-it/1404871). [[1](https://community.openai.com/t/windows-codex-rejected-blocked-by-policy-how-can-i-identify-what-blocked-it/1404871), [2](https://github.com/openai/codex/issues/10827)]
+
 ### Публикация и уборка
 
 Когда я скажу заливать, нужно сделать commit, push, merge... короче чтобы в исходной ветке всё это было.
