@@ -1,0 +1,9 @@
+aioquic==1.9.3
+certifi==2026.11.20
+curl-cffi==0.17.0
+fonttools==4.69.1
+matplotlib==3.11.2
+numpy==2.5.5
+pillow==13.0.0
+psutil==7.2.2 ; sys_platform == "win32"
+requests==2.34.2
