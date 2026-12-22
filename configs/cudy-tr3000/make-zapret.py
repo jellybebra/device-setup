@@ -32,7 +32,9 @@ def main():
     p.add_argument('--output', type=Path, required=True)
     a = p.parse_args()
     a.output.mkdir(parents=True, exist_ok=True)
-    for name, values in [('google',GOOGLE),('social',SOCIAL),('web',GOOGLE+SOCIAL+SOUNDCLOUD)]:
+    cloudfront = Path(__file__).with_name('cloudfront-ipv4.txt').read_text().splitlines()
+    for name, values in [('google',GOOGLE),('social',SOCIAL),('web',GOOGLE+SOCIAL+SOUNDCLOUD),
+                         ('cloudfront', cloudfront)]:
         (a.output / f'{name}.txt').write_text('\n'.join(values)+'\n', newline='\n')
     base = '/opt/zapret2'
     ip_exclusions = f'--ipset-exclude={base}/ipset/vpn-endpoints.txt'
@@ -85,6 +87,16 @@ def main():
                 '--lua-desync=hostfakesplit:host=www.google.com:repeats=4:tcp_ts=-600000',
                 f'--filter-udp=443 --filter-l7=quic {match} {exclusions} {quic}',
             ])
+        # Match CloudFront only after the service-specific strategies above.
+        cdn = f'--ipset={base}/ipset/cloudfront.txt {exclusions}'
+        profiles.extend([
+            f'--filter-tcp=443 {cdn} --payload=tls_client_hello '
+            '--lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
+            f'--filter-udp=443 --filter-l7=quic {cdn} --payload=quic_initial '
+            '--lua-desync=fake:blob=flow_quic:repeats=6',
+            f'--filter-tcp=80 {cdn} --payload=http_req '
+            '--lua-desync=hostfakesplit:host=ozon.ru:repeats=4:tcp_ts=-600000',
+        ])
         config = '\n'.join([
             'FWTYPE=nftables', 'NFQWS2_ENABLE=1', 'MODE_FILTER=none', 'FLOWOFFLOAD=none',
             'DISABLE_IPV6=1','INIT_APPLY_FW=1','POSTNAT=1','OPENWRT_WAN4=wan',

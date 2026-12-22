@@ -56,6 +56,27 @@ def render(root):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_cloudfront_fallback_preserves_service_and_vpn_exceptions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
+                           check=True, capture_output=True)
+            self.assertEqual((Path(tmp) / 'cloudfront.txt').read_text(),
+                             (ROOT / 'cloudfront-ipv4.txt').read_text())
+            for mode in ('alt9', 'alt11', 'exp'):
+                config = (Path(tmp) / f'config.{mode}').read_text()
+                lines = [line for line in config.splitlines() if '/ipset/cloudfront.txt' in line]
+                self.assertEqual(len(lines), 3)
+                self.assertLess(config.index('soundcloud.com'), config.index(lines[0]))
+                self.assertLess(config.index('/ipset/web.txt'), config.index(lines[0]))
+                for line in lines:
+                    self.assertIn('--ipset-exclude=/opt/zapret2/ipset/vpn-endpoints.txt', line)
+                    self.assertIn('--hostlist-exclude=/opt/zapret2/ipset/exclude-hosts.txt', line)
+                for port, strategy in [('tcp=443', 'fake:blob=flow_google:repeats=12'),
+                                       ('udp=443', 'fake:blob=flow_quic:repeats=6'),
+                                       ('tcp=80', 'hostfakesplit:host=ozon.ru')]:
+                    rule = next(line for line in lines if line.startswith(f'--filter-{port} '))
+                    self.assertIn('--lua-desync=' + strategy, rule)
+
     def test_check_all_routes_uses_live_ai_node_without_writes(self):
         spec = importlib.util.spec_from_file_location('ai_update', ROOT / 'ai-studio-vpn.py')
         app = importlib.util.module_from_spec(spec)
