@@ -97,6 +97,7 @@ ssh cudy 'sh /root/cudy-backup.sh >&2 && sysupgrade -b -' > "$backup/openwrt.tar
 | --- | --- |
 | Большинство сайтов | Напрямую. Для YouTube применяется профиль zapret2. |
 | RuTracker | Для HTTPS на `rutracker.net` и `rutracker.org` используется прямой маршрут с профилем zapret2 `hostfakesplit`. |
+| SoundCloud | Сайт и API (`soundcloud.com`), обложки и скрипты (`sndcdn.com`), аудио (`soundcloud.cloud`) идут напрямую через zapret2 для всех устройств за Cudy. |
 | PortWatch VI | PassWall2 направляет `portwatch-vi.xyz` через VLESS для всех устройств за Cudy. [Скрипт настройки](../configs/cudy-tr3000/portwatch-routing.sh) |
 | Установщик Microsoft Office | Click-to-Run получает конфигурацию региона у `ecs.office.com` и загружает установочные пакеты через VLESS. |
 | Instagram | Сайт, API, короткие ссылки и медиасерверы используют прямой маршрут с zapret2. DNS роутера возвращает публичные IPv4-адреса Meta. |

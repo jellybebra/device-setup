@@ -4,6 +4,7 @@ from pathlib import Path
 
 GOOGLE = ['youtube.com','youtu.be','googlevideo.com','ytimg.com','ggpht.com','youtubei.googleapis.com','youtube.googleapis.com','yt3.googleusercontent.com']
 SOCIAL = ['discord.com','discord.gg','discordapp.com','discordapp.net','discord.media','discordcdn.com','discordstatus.com','discord.gift','discord.new','instagram.com','cdninstagram.com','ig.me','fbcdn.net','facebook.com','fbsbx.com','x.com','twitter.com','t.co','twimg.com','pscp.tv','periscope.tv']
+SOUNDCLOUD = ['soundcloud.com', 'sndcdn.com', 'soundcloud.cloud']
 
 WEB_GENERAL = (
     '^discord.com,^updates.discord.com,^discord.gg,^gateway.discord.gg,^discordapp.com,'
@@ -31,7 +32,7 @@ def main():
     p.add_argument('--output', type=Path, required=True)
     a = p.parse_args()
     a.output.mkdir(parents=True, exist_ok=True)
-    for name, values in [('google',GOOGLE),('social',SOCIAL),('web',GOOGLE+SOCIAL)]:
+    for name, values in [('google',GOOGLE),('social',SOCIAL),('web',GOOGLE+SOCIAL+SOUNDCLOUD)]:
         (a.output / f'{name}.txt').write_text('\n'.join(values)+'\n', newline='\n')
     base = '/opt/zapret2'
     ip_exclusions = f'--ipset-exclude={base}/ipset/vpn-endpoints.txt'
@@ -62,7 +63,7 @@ def main():
             '--lua-desync=hostfakesplit:host=www.google.com:repeats=4:tcp_ts=-600000',
             f'--filter-tcp=443 --hostlist-domains=discord.media {exclusions} {general_tls}',
             '--filter-tcp=2053,2083,2087,2096,8443 --hostlist-domains=discord.media',
-            f'--filter-tcp=443 --hostlist-domains=trycloudflare.com {exclusions} --payload=tls_client_hello --lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
+            f'--filter-tcp=443 --hostlist-domains=trycloudflare.com,{",".join(SOUNDCLOUD)} {exclusions} --payload=tls_client_hello --lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
             f'--filter-tcp=7844 --ipset={base}/ipset/cloudflare.txt {exclusions} --payload=tls_client_hello --lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
             f'--filter-udp=7844 --filter-l7=quic --ipset={base}/ipset/cloudflare.txt {exclusions} --payload=quic_initial --lua-desync=fake:blob=flow_quic:repeats=6',
             f'--filter-tcp=443 --hostlist-domains=playlist.ttvnw.net,hls.ttvnw.net,hls.live-video.net {exclusions} {general_tls}',
