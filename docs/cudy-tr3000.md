@@ -36,6 +36,38 @@ ssh cudy /root/cudy-health.py
 Скрипт проверяет процесс PassWall2, при необходимости перезапускает только обновление имён
 и просит его экземпляр dnsmasq перечитать файл. После этого повторите проверку сети.
 
+## Доступ к Immich из домашней сети
+
+На Cudy сохранён проброс TCP 2283 из домашней подсети на WAN в локальную сеть.
+С телефона в общем Wi-Fi откройте `http://<WAN_IP_CUDY>:2283/api/server/ping`.
+Если пришёл ответ `{"res":"pong"}`, укажите в Immich адрес `http://<WAN_IP_CUDY>:2283`.
+Адрес WAN выдаётся по DHCP. Узнать его после смены аренды можно командой
+`ssh cudy 'ip -4 route show default'` в поле `src`. При смене адреса внутри той же
+подсети обновите адрес в приложении. Правило привязано к зоне WAN.
+
+Для восстановления правила в `/etc/config/firewall` замените `<HOME_CIDR>` на
+подсеть домашнего Wi-Fi с длиной префикса, а `<PC_IP>` на адрес ПК из
+`uci get dhcp.minecraft_server.ip`. Сохраните ограничение по источнику,
+поскольку соединение использует HTTP без шифрования.
+
+```uci
+config redirect 'immich'
+    option name 'Immich TCP 2283'
+    option family 'ipv4'
+    option src 'wan'
+    option src_ip '<HOME_CIDR>'
+    option src_dport '2283'
+    option proto 'tcp'
+    option dest 'lan'
+    option dest_ip '<PC_IP>'
+    option dest_port '2283'
+    option target 'DNAT'
+    option reflection '0'
+```
+
+Проверьте конфигурацию командой `fw4 check` перед применением через `fw4 reload`.
+Счётчик новых соединений виден в `nft list chain inet fw4 dstnat_wan` в строке Immich.
+
 ## Резервная копия
 
 Команда `ssh cudy sh /root/cudy-backup.sh` проверяет состав копии по `sysupgrade -l`.
