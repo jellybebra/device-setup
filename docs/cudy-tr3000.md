@@ -97,6 +97,7 @@ ssh cudy 'sh /root/cudy-backup.sh >&2 && sysupgrade -b -' > "$backup/openwrt.tar
 | --- | --- |
 | Большинство сайтов | Напрямую. Для YouTube применяется профиль zapret2. |
 | RuTracker | Для HTTPS на `rutracker.net` и `rutracker.org` используется прямой маршрут с профилем zapret2 `hostfakesplit`. |
+| Proton VPN | [Сайт](https://protonvpn.com/) и поддомены `protonvpn.com`, включая [личный кабинет](https://account.protonvpn.com/downloads) и API входа, открываются напрямую через `hostfakesplit` на TCP/443. Для перенаправления с HTTP на HTTPS и загрузки списка отозванных сертификатов Let’s Encrypt с `yr2.c.lencr.org` применяется `fake` на TCP/80. |
 | SoundCloud | Сайт и API (`soundcloud.com`), обложки и скрипты (`sndcdn.com`), аудио (`soundcloud.cloud`) идут напрямую через zapret2 для всех устройств за Cudy. |
 | Amazon CloudFront | Для [подсетей IPv4](../configs/cudy-tr3000/cloudfront-ipv4.txt) zapret2 применяет `fake` к HTTPS и QUIC на порту 443 и `hostfakesplit` к HTTP на TCP/80. У отдельных правил сервисов и маршрутов PassWall2 приоритет выше. |
 | PortWatch VI | PassWall2 направляет `portwatch-vi.xyz` через VLESS для всех устройств за Cudy. [Скрипт настройки](../configs/cudy-tr3000/portwatch-routing.sh) |

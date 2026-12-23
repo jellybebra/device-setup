@@ -61,8 +61,11 @@ def main():
         quic = f'--payload=quic_initial --lua-desync=fake:blob=flow_quic:repeats={11 if mode == "alt11" else 6}'
         general_tls = '--payload=tls_client_hello --lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=flow_4pda'
         profiles = [
-            f'--filter-tcp=443 --hostlist-domains=^rutracker.net,^rutracker.org {exclusions} --payload=tls_client_hello '
+            f'--filter-tcp=443 --hostlist-domains=^rutracker.net,^rutracker.org,protonvpn.com {exclusions} --payload=tls_client_hello '
             '--lua-desync=hostfakesplit:host=www.google.com:repeats=4:tcp_ts=-600000',
+            # Windows checks the Proton account certificate against this Let's Encrypt CRL.
+            f'--filter-tcp=80 --hostlist-domains=protonvpn.com,^yr2.c.lencr.org {exclusions} --payload=http_req '
+            '--lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',
             f'--filter-tcp=443 --hostlist-domains=discord.media {exclusions} {general_tls}',
             '--filter-tcp=2053,2083,2087,2096,8443 --hostlist-domains=discord.media',
             f'--filter-tcp=443 --hostlist-domains=trycloudflare.com,{",".join(SOUNDCLOUD)} {exclusions} --payload=tls_client_hello --lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000',

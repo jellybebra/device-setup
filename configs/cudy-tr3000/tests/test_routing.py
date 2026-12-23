@@ -56,6 +56,27 @@ def render(root):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_proton_site_subdomains_and_certificate_revocation_routes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
+                           check=True, capture_output=True)
+            for mode in ('alt9', 'alt11', 'exp'):
+                rules = (Path(tmp) / f'config.{mode}').read_text().splitlines()
+                for port, payload, strategy in [
+                    (443, 'tls_client_hello', 'hostfakesplit:host=www.google.com'),
+                    (80, 'http_req', 'fake:blob=flow_google'),
+                ]:
+                    with self.subTest(mode=mode, port=port):
+                        rule, = [line for line in rules if line.startswith(f'--filter-tcp={port} ')
+                                 and 'protonvpn.com' in line]
+                        domains = rule.split('--hostlist-domains=')[1].split()[0].split(',')
+                        self.assertIn('protonvpn.com', domains)
+                        if port == 80:
+                            self.assertIn('^yr2.c.lencr.org', domains)
+                        self.assertIn(f'--payload={payload} --lua-desync={strategy}', rule)
+                        self.assertIn('--ipset-exclude=/opt/zapret2/ipset/vpn-endpoints.txt', rule)
+                        self.assertIn('--hostlist-exclude=/opt/zapret2/ipset/exclude-hosts.txt', rule)
+
     def test_cloudfront_fallback_preserves_service_and_vpn_exceptions(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
