@@ -87,6 +87,8 @@ class RoutingTests(unittest.TestCase):
                 config = (Path(tmp) / f'config.{mode}').read_text()
                 lines = [line for line in config.splitlines() if '/ipset/cloudfront.txt' in line]
                 self.assertEqual(len(lines), 3)
+                udp, = [line for line in lines if line.startswith('--filter-udp=443 ')]
+                self.assertIn('--filter-l7=quic ', udp)
                 self.assertLess(config.index('soundcloud.com'), config.index(lines[0]))
                 self.assertLess(config.index('/ipset/web.txt'), config.index(lines[0]))
                 for line in lines:

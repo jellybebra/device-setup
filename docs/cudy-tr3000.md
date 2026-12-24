@@ -123,6 +123,20 @@ zapret2, не даёт PassWall2 повторно перехватить их.
 [Исключение по метке](../configs/cudy-tr3000/zapret-guard.sh) ·
 [Правило для Vercel](../configs/cudy-tr3000/30-vercel-ingress.nft)
 
+### Синхронизация с V2DPI
+
+В качестве источника используется локальная копия [каталога V2DPI](https://github.com/jellybebra/V2DPI/tree/main/profiles). Команды из корня device-setup обновляют файлы сборки на компьютере. Подключение к роутеру не требуется.
+
+```sh
+python3 configs/cudy-tr3000/sync-v2dpi.py ../V2DPI
+python3 configs/cudy-tr3000/sync-v2dpi.py ../V2DPI --check
+python3 -m unittest discover -s configs/cudy-tr3000/tests
+```
+
+Первая команда формирует `shared-rules.json`, сети Cloudflare и CloudFront и строку DNS Meta в `dns-select.conf`. С флагом `--check` команда только проверяет расхождения. Снимок хранится в Git для автономной сборки. Проверьте его изменения перед публикацией. Для тестов обоих проектов поместите их рабочие деревья рядом.
+
+Синхронизируются группы доменов YouTube, Discord, Instagram, Facebook, X и Vercel, подсети Vercel, правила Twitch API, Office, PortWatch и стратегии для RuTracker, Proton VPN, SoundCloud и CloudFront. Генератор переводит совместимые параметры TCP и QUIC в формат zapret2. Неподдерживаемые параметры требуют проверки. Исключения видеокэшей, состав маршрутов AI Studio, параметры DNS-провайдеров, порядок локальных правил и отличающиеся стратегии остаются в Cudy. Сохранение личных правил в приложении не меняет роутер.
+
 Список подсетей CloudFront совпадает со [списком V2DPI](https://github.com/jellybebra/V2DPI/blob/main/resources/cloudfront-ipv4.txt). При установке профилей `make-zapret.py` скопируйте сгенерированный `cloudfront.txt` в `/opt/zapret2/ipset/` вместе с другими списками до запуска zapret2.
 
 Для всех устройств за Cudy zapret2 применяет профиль Flowseal `general` к голосовым шлюзам
@@ -156,8 +170,8 @@ zapret2, не даёт PassWall2 повторно перехватить их.
 проверка HTTP/3 не получила ответ за 10 секунд.
 [Настройка Instagram](../configs/cudy-tr3000/instagram-routing.sh) · [Проверочная фотография](https://www.instagram.com/p/C/media/?size=l)
 
-Для обновления настроек скопируйте на Cudy `ai-studio-vpn.py` и
-[`service_routes.py`](../configs/cudy-tr3000/service_routes.py) в один каталог.
+Для обновления настроек скопируйте на Cudy `ai-studio-vpn.py`,
+[`service_routes.py`](../configs/cudy-tr3000/service_routes.py) и [`shared-rules.json`](../configs/cudy-tr3000/shared-rules.json) в один каталог.
 Команда `python3 ai-studio-vpn.py --all --check` сверяет с общей таблицей правила
 AI Studio, Twitch, Office и PortWatch. Команда `python3 ai-studio-vpn.py --all` применяет отличия
 за один перезапуск PassWall2 и dnsmasq. Без `--all` меняется только AI Studio.

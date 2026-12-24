@@ -1,5 +1,15 @@
 """PassWall2 rules that share the AI exit but need distinct FakeDNS addresses."""
 
+import json
+from pathlib import Path
+
+_SHARED = json.loads(Path(__file__).with_name('shared-rules.json').read_text())['passwall']
+
+
+def _exact(service):
+    return tuple('full:' + host for host in _SHARED[service])
+
+
 SERVICES = {
     'AIStudio': ('Google AI Studio', (
         'domain:ai.studio',
@@ -16,17 +26,9 @@ SERVICES = {
         'full:www.googleapis.com',
         'full:play.googleapis.com',
     )),
-    'TwitchPlayback': ('Twitch playback API and playlist', (
-        'full:usher.ttvnw.net',
-        'full:gql.twitch.tv',
-    )),
-    'OfficeSetup': ('Microsoft Office Click-to-Run', (
-        'full:ecs.office.com',
-        'full:officecdn.microsoft.com',
-        'full:f.c2r.ts.cdn.office.net',
-        'full:mrodevicemgr.officeapps.live.com',
-    )),
-    'PortWatch': ('PortWatch VI', ('full:portwatch-vi.xyz',)),
+    'TwitchPlayback': ('Twitch playback API and playlist', _exact('twitchApi')),
+    'OfficeSetup': ('Microsoft Office Click-to-Run', _exact('office')),
+    'PortWatch': ('PortWatch VI', _exact('portwatch')),
 }
 
 
