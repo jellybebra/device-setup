@@ -18,7 +18,10 @@ ANSWER = f'{NAME} 1580 IN CNAME {ALIAS}\n{ALIAS} 3600 IN A 1.1.1.1'
 
 class YouTubeDnsTests(unittest.TestCase):
     def setUp(self):
+        self.startup = self.enterContext(patch.object(dns, 'STARTUP'))
+        self.startup.is_file.return_value = False
         self.answers = {NAME: ANSWER}
+        self.blocked = set(dns.BLOCKED)
         self.elements = []
         self.adds = []
         self.status = 'NXDOMAIN'
@@ -30,7 +33,7 @@ class YouTubeDnsTests(unittest.TestCase):
         if args[0] == 'dig':
             self.assertEqual(args[1:4], ('@127.0.0.1', '-p', '2004'))
             name = args[4]
-            blocked = name in dns.BLOCKED
+            blocked = name in self.blocked
             code = self.status if blocked else 'NOERROR'
             rows = '' if blocked else self.answers[name]
             return f';; ->>HEADER<<- opcode: QUERY, status: {code}, id: 1\n;; ANSWER SECTION:\n{rows}\n'
@@ -50,6 +53,48 @@ class YouTubeDnsTests(unittest.TestCase):
         self.assertEqual(self.adds, [])
         self.assertTrue(all(any(call.args[4] == name for call in self.run.call_args_list)
                             for name in dns.BLOCKED))
+
+    def test_regional_dns_checks_all_exceptions_and_neighbors_before_any_repair(self):
+        config = (path.parent / 'dns-select.conf').read_text().splitlines()
+        line, = [v for v in config if v.startswith('server=/rr1---sn-')]
+        self.assertEqual({name + '.' for name in line.split('/')[1:-1]}, set(dns.REGIONAL))
+        self.elements = ['1.1.1.1']
+        expected = ('1.0.0.1', '8.8.8.8', '9.9.9.9')
+        for name, ip in zip(dns.REGIONAL, expected, strict=True):
+            self.answers[name] = f'{name} 90 IN A {ip}'
+        self.assertEqual(set(dns.REGIONAL_BLOCKED), {
+            'rr2---sn-hxb54vo-3gg6.googlevideo.com.',
+            'rr3---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+        })
+        self.blocked.update(dns.REGIONAL_BLOCKED)
+        self.assertFalse(dns.check(regional=True))
+        self.assertEqual(self.adds, [])
+        for neighbor in dns.REGIONAL_BLOCKED:
+            self.blocked.remove(neighbor)
+            self.answers[neighbor] = f'{neighbor} 90 IN A 8.8.8.8'
+            self.assertFalse(dns.check(repair=True, regional=True))
+            self.assertEqual(self.adds, [])
+            self.blocked.add(neighbor)
+        self.assertTrue(dns.check(repair=True, regional=True))
+        self.assertEqual([row[1:4] for row in self.adds],
+                         [(ip, 'timeout', '90s') for ip in sorted(expected)])
+        self.assertTrue(dns.check(regional=True))
+
+    def test_optional_startup_policy_checks_both_groups_and_only_repairs_backup(self):
+        self.startup.is_file.return_value = True
+        self.blocked.update([NAME, NAME.replace('3ggl', '3ggs')])
+        backup = NAME.replace('8ph2xajvh-3ggl', 'ug5onuxaxjvh-n8v6')
+        self.answers[backup] = f'{backup} 70 IN A 8.8.8.8'
+        self.assertTrue(dns.check(repair=True))
+        self.assertEqual(self.adds, [('{', '8.8.8.8', 'timeout', '70s', '}')])
+        self.blocked.remove(NAME)
+        self.assertFalse(dns.check(repair=True))
+        self.assertEqual(len(self.adds), 1)
+
+    def test_dns_repair_refuses_unknown_names(self):
+        with self.assertRaises(ValueError):
+            dns.allowed('rr2---sn-hxb54vo-3gg6.googlevideo.com.')
+        self.run.assert_not_called()
 
     def test_repair_only_missing_honors_alias_ttl_and_is_idempotent(self):
         self.elements = ['8.8.8.8']

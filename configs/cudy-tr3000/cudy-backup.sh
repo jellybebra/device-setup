@@ -25,7 +25,7 @@ trap 'exit 1' HUP INT TERM
 
 set -- /etc/vpn-dns.json /etc/vpn-host.txt /etc/init.d/vpn-dns \
     /etc/init.d/zapret2 /etc/hotplug.d/iface/90-zapret2 /etc/init.d/dns-select \
-    /etc/dns-select.conf /etc/dns-direct.conf /etc/dns-instagram.conf \
+    /etc/dns-select.conf /etc/dns-direct.conf /etc/dns-instagram.conf /etc/dns-youtube-start.conf \
     /etc/config/passwall2 /etc/config/https-dns-proxy /etc/dnsmasq.conf \
     /etc/init.d/youtube-window /etc/nftables.d/30-vercel-ingress.nft \
     /etc/nftables.d/33-youtube-video.nft /etc/nftables.d/34-youtube-cache-sni.nft \

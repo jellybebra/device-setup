@@ -120,12 +120,29 @@ def compile_rules(repo, root=ROOT):
     }
     # Keep the Cudy-specific region, ports and cache exclusions intact.
     dns = (root / 'dns-select.conf').read_text()
+    # Do not silently enable a new TCP route without its matching PassWall rule.
+    youtube = json.loads((profiles / 'dns.json').read_text())['youtubeRegionalTcp']['domain']
+    if set(youtube) != {'rr1---sn-hxb54vo-3gg6.googlevideo.com',
+                        'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
+                        'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com'}:
+        raise ValueError('Review YouTubeCacheSNI before changing regional TCP exceptions')
+    dns, count = re.subn(r'^server=/rr1---sn-[^\n]+/127\.0\.0\.1#15357$',
+                         'server=/' + '/'.join(youtube) + '/127.0.0.1#15357', dns, flags=re.M)
+    if count != 1:
+        raise ValueError('Expected exactly one regional YouTube DNS entry')
     meta = '/'.join(hosts('instagram') + hosts('facebook'))
     dns, count = re.subn(r'^server=/[^\n]+/127\.0\.0\.1#15358$', f'server=/{meta}/127.0.0.1#15358', dns, flags=re.M)
     if count != 1:
         raise ValueError('Expected exactly one Meta DNS entry')
+    startup = json.loads((profiles / 'youtube-start.json').read_text())
+    groups = startup['groups']
+    if groups != ['8ph2xajvh-3ggl', '8ph2xajvh-3ggs'] or not all(
+            re.fullmatch(startup['pattern'], f'rr1---sn-{group}.googlevideo.com') for group in groups):
+        raise ValueError('Review the optional YouTube DNS policy and its backup cache checks')
     result = {'shared-rules.json': json.dumps(data, ensure_ascii=False, indent=2) + '\n',
-              'dns-select.conf': dns}
+              'dns-select.conf': dns,
+              'dns-youtube-start.conf': 'local=/' + ''.join(
+                  f'*---sn-{group}.googlevideo.com/' for group in groups) + '\n'}
     for key in ('cloudflare-ipv4.txt', 'cloudfront-ipv4.txt'):
         result[key] = '\n'.join(networks(repo / 'resources' / key)) + '\n'
     return result

@@ -1,6 +1,7 @@
 """Verify YouTube DNS policy and optionally restore missing timed nft entries."""
 import argparse
 from ipaddress import IPv4Address
+from pathlib import Path
 import re
 import subprocess
 import time
@@ -10,7 +11,17 @@ BLOCKED = (
     'rr4---sn-gvnuxaxjvh-3ggl.googlevideo.com.',
     'rr4---sn-8ph2xajvh-8vbl.googlevideo.com.',
 )
+REGIONAL = (
+    'rr1---sn-hxb54vo-3gg6.googlevideo.com.',
+    'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+    'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+)
+REGIONAL_BLOCKED = (
+    'rr2---sn-hxb54vo-3gg6.googlevideo.com.',
+    'rr3---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+)
 SET = ('inet', 'fw4', 'youtube_video_v4')
+STARTUP = Path('/etc/dns-youtube-start.conf')
 
 
 def run(*args):
@@ -25,10 +36,10 @@ def query(name, expected):
     return [line.lower().split() for line in output.splitlines() if line and not line.startswith(';')]
 
 
-def allowed(rr):
-    if rr not in range(1, 9):
+def allowed(name):
+    if name not in REGIONAL and not re.fullmatch(
+            r'rr[1-8]---sn-(?:8ph2xajvh-3ggl|ug5onuxaxjvh-n8v6)\.googlevideo\.com\.', name):
         raise ValueError
-    name = f'rr{int(rr)}---sn-8ph2xajvh-3ggl.googlevideo.com.'
     rows = query(name, 'NOERROR')
     now = time.monotonic()
     # Accept a direct A or the same cache's dotted alias. Never import an
@@ -67,16 +78,26 @@ def members():
     return {entry.split()[0] for entry in elements[1].split(',') if entry.strip()}
 
 
-def check(repair=False, *, extra_rr=()):
+def check(repair=False, *, extra_rr=(), regional=False):
     stage = 'NXDOMAIN policy'
     try:
-        for name in BLOCKED:
+        neighbors = REGIONAL_BLOCKED if regional else ()
+        numbers = sorted({4, *extra_rr})
+        group = '8ph2xajvh-3ggl'
+        if STARTUP.is_file():
+            neighbors += tuple(f'rr{rr}---sn-8ph2xajvh-3gg{suffix}.googlevideo.com.'
+                               for rr in numbers for suffix in 'ls')
+            group = 'ug5onuxaxjvh-n8v6'
+        for name in BLOCKED + neighbors:
             if query(name, 'NXDOMAIN'):
                 raise ValueError
         stage = 'allowed cache answers'
         deadlines = {}
-        for rr in sorted({4, *extra_rr}):
-            addresses, expiry = allowed(rr)
+        caches = [f'rr{rr}---sn-{group}.googlevideo.com.' for rr in numbers]
+        if regional:
+            caches.extend(REGIONAL)
+        for name in caches:
+            addresses, expiry = allowed(name)
             for address in addresses:
                 deadlines[address] = min(expiry, deadlines.get(address, expiry))
         stage = 'firewall set'
@@ -102,6 +123,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repair', action='store_true', help='Add missing allowed addresses until DNS expiry or 30 minutes')
     parser.add_argument('--rr', type=int, choices=range(1, 9), action='append', default=[],
-                        help='Also check this cache number in 8ph2xajvh-3ggl (repeatable)')
+                        help='Also check this cache number under the active DNS policy (repeatable)')
+    parser.add_argument('--regional', action='store_true',
+                        help='Also check regional TCP exceptions and their blocked neighbors')
     args = parser.parse_args()
-    raise SystemExit(0 if check(args.repair, extra_rr=args.rr) else 1)
+    raise SystemExit(0 if check(args.repair, extra_rr=args.rr, regional=args.regional) else 1)

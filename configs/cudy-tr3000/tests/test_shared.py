@@ -1,6 +1,7 @@
 """Offline catalog checks. Full sync tests also run in adjacent worktrees."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -14,6 +15,25 @@ spec.loader.exec_module(sync)
 
 
 class SharedRules(unittest.TestCase):
+    def test_youtube_dns_and_sni_exceptions_match_for_all_lan_clients(self):
+        dns = (ROOT / 'dns-select.conf').read_text()
+        line, = [v for v in dns.splitlines() if v.startswith('server=/rr1---sn-')]
+        allowed = set(line.split('/')[1:-1])
+        self.assertEqual(allowed, {
+            'rr1---sn-hxb54vo-3gg6.googlevideo.com',
+            'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
+            'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com',
+        })
+        sni = (ROOT / 'youtube-cache-sni.sh').read_text()
+        patterns = re.findall(r"regexp:([^'\n]+)", sni)
+        self.assertEqual(len(patterns), 4)
+        for group in ('gvnuxaxjvh-3gg6', 'gvnuxaxjvh-3ggl', 'gvnuxaxjvh-3ggz', 'hxb54vo-3gg6'):
+            self.assertIn('*---sn-' + group + '.googlevideo.com/', dns)
+            for i in (*range(1, 33), '01', '02', '100', '203', '10x'):
+                host = f'rr{i}---sn-{group}.googlevideo.com'
+                self.assertEqual(any(re.fullmatch(r, host) for r in patterns), host not in allowed, host)
+        self.assertIn('iifname "br-lan"', (ROOT / '34-youtube-cache-sni.nft').read_text())
+
     def test_domain_validation(self):
         for text in ['x.example\n--new', 'test;echo', '*.example', 'example.com,other']:
             with self.assertRaises(ValueError):
@@ -34,7 +54,8 @@ class SharedRules(unittest.TestCase):
     def test_new_domains_propagate(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            for name in ('profiles/domains.json','profiles/zapret.json','profiles/services.json',
+            for name in ('profiles/domains.json','profiles/dns.json','profiles/zapret.json','profiles/services.json',
+                         'profiles/youtube-start.json',
                          'profiles/lists/vercel-ipv4.txt','resources/cloudfront-ipv4.txt',
                          'resources/cloudflare-ipv4.txt'):
                 (repo / name).parent.mkdir(exist_ok=True, parents=True)

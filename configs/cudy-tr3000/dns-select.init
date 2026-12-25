@@ -9,6 +9,10 @@ start_resolver() {
     procd_set_param command /usr/sbin/dnsmasq --keep-in-foreground \
         --conf-file="/etc/$name.conf" --pid-file="/var/run/$name.pid"
     procd_set_param file "/etc/$name.conf"
+    if [ "$name" = dns-select ] && [ -f /etc/dns-youtube-start.conf ]; then
+        procd_append_param command --conf-file=/etc/dns-youtube-start.conf
+        procd_append_param file /etc/dns-youtube-start.conf
+    fi
     procd_set_param respawn 3600 5 5
     procd_set_param stdout 1
     procd_set_param stderr 1
