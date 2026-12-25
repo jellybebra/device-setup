@@ -140,6 +140,18 @@ class RoutingTests(unittest.TestCase):
                 self.assertEqual(config[f'split.{name}_fakedns'], '1')
             self.assertIn('domain:daily-cloudcode-pa.googleapis.com', config['AIStudio.domain_list'])
 
+    def test_grok_uses_ai_exit_for_all_clients_and_both_transports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = render(Path(tmp))
+        self.assertEqual(config['AI.network'], 'tcp,udp')
+        self.assertEqual(config[config['split.AI'] + '.protocol'], 'vless')
+        domains = config['AI.domain_list'].splitlines()
+        exclusions = (ROOT / 'activate-dns-zapret.sh').read_text().split('} > "$base/ipset/exclude-hosts.txt"')[0]
+        for host in ('grok.com', 'grokusercontent.com', 'x.ai'):
+            self.assertIn('domain:' + host, domains)
+            self.assertIn(host, exclusions.split())
+        self.assertNotIn('domain:x.com', domains)
+
     def test_private_backups_and_readable_dhcp_hosts(self):
         for script in ('portwatch-routing', 'office-routing', 'twitch-routing',
                        'instagram-routing', 'chatgpt-cdn-vpn', 'notion-vpn'):
