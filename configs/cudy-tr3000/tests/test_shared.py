@@ -71,6 +71,23 @@ class SharedRules(unittest.TestCase):
             self.assertIn('images.example.org', data['quic'])
             self.assertIn('/images.example.org/', files['dns-select.conf'])
             self.assertIn('^downloads.example.org', data['web']['names'])
+            # Older V2DPI catalogs lacked this rule. They must not roll back
+            # the Cudy exception, or silently broaden it to a whole suffix.
+            path = repo / 'profiles/dns.json'
+            dns = json.loads(path.read_text())
+            dns.pop('metaDirect', None)
+            path.write_text(json.dumps(dns))
+            previous = sync.compile_rules(repo)['dns-select.conf']
+            self.assertEqual(previous, files['dns-select.conf'])
+            self.assertIn('server=/static.cdninstagram.com/127.0.0.1#15357', previous)
+            self.assertIn('/*.static.cdninstagram.com/127.0.0.1#15358', previous)
+            dns['metaDirect'] = {'action': 'route', 'domain_suffix': ['cdninstagram.com'],
+                                 'server': 'direct-doh'}
+            path.write_text(json.dumps(dns))
+            with self.assertRaisesRegex(ValueError, 'exact Meta DNS exception'):
+                sync.compile_rules(repo)
+            del dns['metaDirect']
+            path.write_text(json.dumps(dns))
             path = repo / 'profiles/zapret.json'
             options = json.loads(path.read_text())
             options.insert(options.index('--filter-tcp=80'), '--filter-l7=http')

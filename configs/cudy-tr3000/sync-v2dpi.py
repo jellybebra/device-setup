@@ -121,7 +121,8 @@ def compile_rules(repo, root=ROOT):
     # Keep the Cudy-specific region, ports and cache exclusions intact.
     dns = (root / 'dns-select.conf').read_text()
     # Do not silently enable a new TCP route without its matching PassWall rule.
-    youtube = json.loads((profiles / 'dns.json').read_text())['youtubeRegionalTcp']['domain']
+    dns_rules = json.loads((profiles / 'dns.json').read_text())
+    youtube = dns_rules['youtubeRegionalTcp']['domain']
     if set(youtube) != {'rr1---sn-hxb54vo-3gg6.googlevideo.com',
                         'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
                         'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com'}:
@@ -130,8 +131,18 @@ def compile_rules(repo, root=ROOT):
                          'server=/' + '/'.join(youtube) + '/127.0.0.1#15357', dns, flags=re.M)
     if count != 1:
         raise ValueError('Expected exactly one regional YouTube DNS entry')
-    meta = '/'.join(hosts('instagram') + hosts('facebook'))
-    dns, count = re.subn(r'^server=/[^\n]+/127\.0\.0\.1#15358$', f'server=/{meta}/127.0.0.1#15358', dns, flags=re.M)
+    # Older catalogs have no metaDirect. Keep this exact Cudy exception when
+    # importing them, but require review before mirroring any broader policy.
+    static = 'static.cdninstagram.com'
+    if 'metaDirect' in dns_rules and dns_rules['metaDirect'] != {
+            'domain': [static], 'action': 'route', 'server': 'direct-doh'}:
+        raise ValueError('Review the exact Meta DNS exception before changing Cudy')
+    # A dnsmasq /name/ also matches its descendants. The more specific
+    # /*.name/ returns those to the Meta pool without changing other suffixes.
+    meta = '/'.join(hosts('instagram') + hosts('facebook') + ['*.' + static])
+    dns, count = re.subn(
+        r'^server=/[^\n]+/127\.0\.0\.1#15358$(?:\nserver=/static\.cdninstagram\.com/127\.0\.0\.1#15357$)?',
+        f'server=/{meta}/127.0.0.1#15358\nserver=/{static}/127.0.0.1#15357', dns, flags=re.M)
     if count != 1:
         raise ValueError('Expected exactly one Meta DNS entry')
     startup = json.loads((profiles / 'youtube-start.json').read_text())

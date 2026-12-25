@@ -77,8 +77,9 @@ def dns():
         addresses = resolve(2004, name)
         if not addresses or any(ip not in fake for ip in addresses):
             raise ValueError(f'FakeDNS rule missing for {name}')
-    if not any(ip.is_global for ip in resolve(2004, 'www.instagram.com')):
-        raise ValueError('Instagram DNS')
+    for name in ('www.instagram.com', 'static.cdninstagram.com'):
+        if not any(ip.is_global for ip in resolve(2004, name)):
+            raise ValueError(f'Instagram DNS missing for {name}')
     return 'DoH, VPN DNS, selector and service rules'
 
 
