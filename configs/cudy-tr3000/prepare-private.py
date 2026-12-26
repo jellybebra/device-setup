@@ -104,10 +104,12 @@ def main():
         'domain_list': 'geosite:telegram', 'ip_list': 'geoip:telegram',
     })
     config += section('shunt_rules', 'AI', {
-        'remarks': 'AI services requiring foreign exit', 'group': 'Custom', 'network': 'tcp,udp',
+        'remarks': 'AI, Patreon and Medium via foreign exit', 'group': 'Custom', 'network': 'tcp,udp',
         'domain_list': '\n'.join('domain:' + d for d in [
             'openai.com', 'chatgpt.com', 'chatgpt.site', 'oaistatic.com', 'oaiusercontent.com',
             'auth0.com', 'anthropic.com', 'claude.ai', 'grok.com', 'grokusercontent.com', 'x.ai',
+            'patreon.com', 'patreonusercontent.com',
+            'medium.com', 'mediumcdn.com',
         ]) + '\nfull:cdn.openaimerge.com',
     })
     config += section('shunt_rules', 'Notion', {
