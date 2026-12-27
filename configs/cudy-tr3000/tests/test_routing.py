@@ -56,6 +56,21 @@ def render(root):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_x_video_uses_multisplit_before_generic_cdn_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
+                           check=True, capture_output=True)
+            for mode in ('alt9', 'alt11', 'exp'):
+                with self.subTest(mode=mode):
+                    lines = (Path(tmp) / f'config.{mode}').read_text().splitlines()
+                    tls = [line for line in lines if line.startswith('--filter-tcp=443 ')]
+                    media = next(line for line in tls if '--hostlist-domains=' in line
+                                 and 'twimg.com' in line.split('--hostlist-domains=')[1].split()[0].split(','))
+                    self.assertIn('--lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=flow_4pda', media)
+                    for pool in ('cloudflare', 'cloudfront'):
+                        general = next(line for line in tls if f'/ipset/{pool}.txt ' in line)
+                        self.assertLess(tls.index(media), tls.index(general))
+
     def test_proton_site_subdomains_and_certificate_revocation_routes(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
