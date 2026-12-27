@@ -68,7 +68,8 @@ class DomainParity(unittest.TestCase):
         networks = [ipaddress.ip_network(n) for n in self.desktop('telegram', 'ip_cidr')]
         # Include both previously issued peers and help.getConfig on 2026-12-27.
         for peer in ('149.154.167.41', '149.154.167.51', '149.154.167.91', '149.154.167.92',
-                     '149.154.167.222', '149.154.167.223', '149.154.165.120', '149.154.166.120'):
+                     '149.154.167.222', '149.154.167.223', '149.154.165.120', '149.154.166.120',
+                     '149.154.175.53', '149.154.175.56', '91.108.56.113'):
             with self.subTest(peer=peer):
                 self.assertTrue(any(ipaddress.ip_address(peer) in net for net in networks))
 
