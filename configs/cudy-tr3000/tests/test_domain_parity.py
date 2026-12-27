@@ -1,4 +1,5 @@
 """Compare the mixed V2DPI service catalog with generated LAN rules offline."""
+import ipaddress
 import json
 from pathlib import Path
 import tempfile
@@ -60,10 +61,20 @@ class DomainParity(unittest.TestCase):
                     for h in names if h not in DESKTOP_ONLY]
         self.assertCountEqual(self.lan('AIStudio'), expected)
 
+    def test_telegram_chat_and_file_endpoints(self):
+        # Native clients can contact a DC without making any DNS query.
+        self.assertEqual(self.lan('Telegram'), ['geosite:telegram'])
+        self.assertEqual(self.router['Telegram.ip_list'], 'geoip:telegram')
+        networks = [ipaddress.ip_network(n) for n in self.desktop('telegram', 'ip_cidr')]
+        # Include both previously issued peers and help.getConfig on 2026-12-27.
+        for peer in ('149.154.167.41', '149.154.167.51', '149.154.167.91', '149.154.167.92',
+                     '149.154.167.222', '149.154.167.223', '149.154.165.120', '149.154.166.120'):
+            with self.subTest(peer=peer):
+                self.assertTrue(any(ipaddress.ip_address(peer) in net for net in networks))
+
     def test_ai_notion_and_cdn_scope(self):
         names = self.desktop('tunnelDomains', 'domain_suffix')
         self.assertTrue(GEO_TELEGRAM <= set(names))
-        self.assertEqual(self.router['Telegram.domain_list'], 'geosite:telegram')
         # Cudy deliberately limits the OpenAI CDN rule to the observed host.
         expected = [('full:' if h == 'cdn.openaimerge.com' else 'domain:') + h
                     for h in names if h not in GEO_TELEGRAM]
