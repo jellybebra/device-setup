@@ -19,6 +19,8 @@ class SharedRules(unittest.TestCase):
         dns = (ROOT / 'dns-select.conf').read_text()
         line, = [v for v in dns.splitlines() if v.startswith('server=/rr1---sn-')]
         allowed = set(line.split('/')[1:-1])
+        live = (ROOT / 'live_routes.py').read_text().split('# BEGIN V2DPI caches')[1].split('# END V2DPI caches')[0]
+        self.assertEqual(set(re.findall(r"'(rr[^']+)'", live)), allowed)
         self.assertEqual(allowed, {
             'rr1---sn-hxb54vo-3gg6.googlevideo.com',
             'rr2---sn-hxb54vo-3gg6.googlevideo.com',

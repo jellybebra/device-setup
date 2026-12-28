@@ -104,8 +104,8 @@ def youtube_files(root, dns):
     neighbors = [f'rr{next(n for n in range(1, 100) if str(n) not in numbers)}---sn-{g}.googlevideo.com'
                  for g, numbers in exceptions.items() if numbers]
 
-    def constant(key, names):
-        return key + ' = (\n' + ''.join(f"    '{name}.',\n" for name in names) + ')'
+    def constant(key, names, suffix='.'):
+        return key + ' = (\n' + ''.join(f"    '{name}{suffix}',\n" for name in names) + ')'
 
     checks = '\n'.join([constant('BLOCKED', blocked[:2]), constant('REGIONAL', allowed),
                         constant('REGIONAL_BLOCKED', neighbors)])
@@ -119,7 +119,8 @@ def youtube_files(root, dns):
 
     return {'dns-select.conf': update('dns-select.conf', '\n'.join(routes)),
             'youtube-cache-sni.sh': update('youtube-cache-sni.sh', sni),
-            'youtube_dns.py': update('youtube_dns.py', checks)}
+            'youtube_dns.py': update('youtube_dns.py', checks),
+            'live_routes.py': update('live_routes.py', constant('YOUTUBE_TCP', allowed, ''))}
 
 
 def compile_rules(repo, root=ROOT):

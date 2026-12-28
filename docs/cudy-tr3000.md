@@ -135,7 +135,7 @@ python3 configs/cudy-tr3000/sync-v2dpi.py ../V2DPI --check
 python3 -m unittest discover -s configs/cudy-tr3000/tests
 ```
 
-Команда обновляет `shared-rules.json`, сети Cloudflare и CloudFront, селектор DNS, правила SNI и набор проверок. Флаг `--check` только сообщает о расхождениях. При соседних рабочих деревьях V2DPI, V2DPI-Android и device-setup из корня V2DPI можно запустить `python3 scripts/sync-rules.py --check` для сверки всех трёх проектов.
+Команда обновляет `shared-rules.json`, сети Cloudflare и CloudFront, селектор DNS, правила SNI, список кэшей в `live_routes.py` и набор проверок. Флаг `--check` только сообщает о расхождениях. При соседних рабочих деревьях V2DPI, V2DPI-Android и device-setup из корня V2DPI можно запустить `python3 scripts/sync-rules.py --check` для сверки всех трёх проектов.
 
 Каталог задаёт домены сервисов, сети Telegram и Vercel, DNS-исключения Meta, видеосерверы, правила AI, Google, Notion, Twitch API, Office, PortWatch и сигнализации Fluxer. Генератор переводит совместимые стратегии TCP и QUIC в формат zapret2. Роутер сохраняет собственные DNS-порты, транспорт PassWall2 и дополнения geosite/geoip для Telegram. Устройства не обмениваются личными настройками и ключами.
 
@@ -298,6 +298,12 @@ Cloudflare по DoH. Если ответа нет, локальный DNS-сел
 ## Видеопоток YouTube
 
 [Ноябрьские зависания и публичные примеры](youtube-cdn-stalls.md) · [Замеры на Windows и Mac](https://github.com/jellybebra/V2DPI/blob/main/docs/research/youtube-measurements.md) · [Отличия от Desktop и Android](https://github.com/jellybebra/V2DPI/blob/main/docs/research/youtube.md)
+
+### Дробление TLS на четырёх кэшах
+
+Для всех клиентов LAN с маршрутом через PassWall2 [обработчик запуска](../configs/cudy-tr3000/live_routes.py) добавляет прямой выход Xray `youtube-regional-tls` перед последним правилом по умолчанию. Список составляется из `youtubeRegionalTcp` V2DPI. По TCP/443 для `rr1` и `rr2` групп `gvnuxaxjvh-3gg6` и `hxb54vo-3gg6` Xray делит первое сообщение ClientHello на записи по 20 байт в начале и до 32 байт далее. Паузы между записями нет. Сохраняются исходный адрес, метка сокета, проверки SNI и приоритет ранее заданных маршрутов.
+
+Для установки нужны [перенаправление LAN на порт 2001](../configs/cudy-tr3000/34-youtube-cache-sni.nft), распознавание TLS и версия Xray с поддержкой `finalmask.tcp` и `fragment.lengths`. Выполните [установку обработчика PassWall2](#установка-и-восстановление) с обновлёнными `live_routes.py` и `install_live_routes.py`. При добавлении выхода требуется один перезапуск PassWall2. Проверьте `/opt/xray/cudy-routes status` и воспроизведение [тестового ролика](https://www.youtube.com/watch?v=dJ3rb_o1wbs) с клиента LAN. Локальная проверка на Mac с Xray 26.11.9 подтвердила дробление на четырёх именах и воспроизведение через `rr2---sn-gvnuxaxjvh-3gg6`. На физическом Cudy результат пока не проверен.
 
 ### Почему в ревизии 34 разрешены кэши 8ph2
 

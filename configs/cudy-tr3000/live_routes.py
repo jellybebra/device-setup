@@ -27,6 +27,16 @@ GROUPS = ('AI', 'Notion')
 # Only "auto" uses this code, to delegate an ordinary service action to PassWall2.
 COLD = 42
 
+# BEGIN V2DPI caches
+YOUTUBE_TCP = (
+    'rr1---sn-hxb54vo-3gg6.googlevideo.com',
+    'rr2---sn-hxb54vo-3gg6.googlevideo.com',
+    'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
+    'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com',
+)
+# END V2DPI caches
+YOUTUBE_TAG = 'youtube-regional-tls'
+
 
 def require(test, message):
     if not test:
@@ -105,6 +115,34 @@ def group_rule(config, group):
     return rules[0]
 
 
+def youtube_tls(config):
+    # The existing LAN redirect lets Xray match the SNI while preserving the original IP.
+    # Clone direct so PassWall's routing mark and socket settings stay in effect.
+    rules = config['routing']['rules']
+    outputs = config['outbounds']
+    require(rules[-1].get('outboundTag') == 'direct', 'Expected direct default')
+    direct, = [o for o in outputs if o['tag'] == 'direct']
+    require(direct['protocol'] == 'freedom' and not (direct.get('settings') or {}).get('fragment'),
+            'Expected an unfragmented direct outbound')
+    target = copy.deepcopy(direct)
+    target['tag'] = YOUTUBE_TAG
+    stream = target.setdefault('streamSettings', {})
+    require('finalmask' not in stream, 'Unexpected direct mask')
+    stream['finalmask'] = {'tcp': [{'type': 'fragment', 'settings': {
+        'packets': 'tlshello', 'lengths': [20, 32], 'delay': 0}}]}
+    rule = {'ruleTag': YOUTUBE_TAG, 'outboundTag': YOUTUBE_TAG, 'network': 'tcp',
+            'port': '443', 'domains': ['full:' + name for name in YOUTUBE_TCP]}
+    existing = [o for o in outputs if o['tag'] == YOUTUBE_TAG]
+    bindings = [r for r in rules if r.get('outboundTag') == YOUTUBE_TAG or r.get('ruleTag') == YOUTUBE_TAG]
+    if existing or bindings:
+        require(existing == [target] and bindings == [rule] and rules[-2] == rule,
+                'Conflicting YouTube TLS route')
+        return False
+    outputs.append(target)
+    rules.insert(-1, rule)
+    return True
+
+
 def validate(config, state):
     require(config.get('api') == {'listen': API, 'tag': 'live-api', 'services': ['RoutingService']},
             'Missing local RoutingService')
@@ -125,6 +163,7 @@ def prepare():
         test.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         test.bind(('127.0.0.1', int(API.split(':')[1])))
     config['api'] = {'listen': API, 'tag': 'live-api', 'services': ['RoutingService']}
+    youtube_tls(config)
     state.update(base=state['values'], pins={})
     validate(config, state)
     write(SERVERS, '', 0o644)
@@ -318,6 +357,7 @@ def execute(args):
         return COLD
     config = json.loads(CONFIG.read_text())
     if args.action == 'status':
+        require(not youtube_tls(config), 'Missing YouTube TLS route')
         validate(config, state)
         verify(config)
         pid = dns_pid()

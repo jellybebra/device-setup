@@ -72,15 +72,20 @@ def check():
             if TOOL.exists() and 'api' in conf:
                 live.verify(conf)
                 live.dns_pid()
+                cold = live.youtube_tls(conf)
+                candidate = Path(tmp) / 'candidate.json'
+                live.write(candidate, json.dumps(conf))
+                live.run(live.XRAY, 'run', '-test', '-c', str(candidate))
             else:
                 live.CONFIG, live.SERVERS, live.STATE = [Path(tmp) / p.name for p in original]
                 live.write(live.CONFIG, json.dumps(conf))
+                cold = True
                 live.prepare()
                 live.run(live.XRAY, 'run', '-test', '-c', str(live.CONFIG))
                 live.run('dnsmasq', '--test', '-C', str(live.DNS), '--servers-file=' + str(live.SERVERS))
         finally:
             live.CONFIG, live.SERVERS, live.STATE = original
-    return {TOOL: tool, APP: app, INIT: init}
+    return {TOOL: tool, APP: app, INIT: init}, cold
 
 
 def restart():
@@ -103,17 +108,19 @@ def main():
     os.umask(0o022)
     with open('/var/lock/passwall2.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        updates = {p: text for p, text in check().items() if not p.exists() or p.read_text() != text}
+        files, cold = check()
+        updates = {p: text for p, text in files.items() if not p.exists() or p.read_text() != text}
+        cold = cold or APP in updates
+        if cold:
+            print('PassWall2 restart required for the new routing configuration')
         print('Preflight passed. Changes:', ', '.join(map(str, updates)) or 'none', flush=True)
-        if not args.apply or not updates:
+        if not args.apply or not (updates or cold):
             return
         backup = Path(tempfile.mkdtemp(dir='/root', prefix='cudy-live-backup.'))
         print('Backup:', backup, flush=True)
         for path in updates:
             if path.exists():
                 shutil.copy2(path, backup / path.name)
-        # Editing the init action alone doesn't change the running listeners.
-        cold = APP in updates or 'api' not in json.loads(live.CONFIG.read_text())
         try:
             for path, text in updates.items():
                 live.write(path, text, 0o755)

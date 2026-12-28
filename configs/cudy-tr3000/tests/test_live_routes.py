@@ -42,6 +42,66 @@ class LiveRoutes(unittest.TestCase):
                  'domains': ['domain:example.net', 'domain:example.org']},
                 {'outboundTag': 'direct', 'ruleTag': 'default', 'port': '1-65535'}]}}
 
+    def test_youtube_cache_route_survives_hot_reload(self):
+        direct = {'protocol': 'freedom', 'tag': 'direct',
+                  'streamSettings': {'sockopt': {'mark': 255}}}
+        self.config['outbounds'].append(copy.deepcopy(direct))
+        original = copy.deepcopy(self.config)
+        self.assertTrue(live.youtube_tls(self.config))
+        self.assertFalse(live.youtube_tls(self.config))
+        self.assertEqual(self.config['outbounds'][:-1], original['outbounds'])
+        target = self.config['outbounds'][-1]
+        self.assertEqual(target['protocol'], 'freedom')
+        self.assertEqual(target['streamSettings']['sockopt'], direct['streamSettings']['sockopt'])
+        self.assertEqual(target['streamSettings']['finalmask']['tcp'], [
+            {'type': 'fragment', 'settings': {'packets': 'tlshello', 'lengths': [20, 32], 'delay': 0}}])
+        rules = self.config['routing']['rules']
+        self.assertEqual(rules[:-2] + rules[-1:], original['routing']['rules'])
+        self.assertEqual(rules[-2], {'ruleTag': live.YOUTUBE_TAG, 'outboundTag': target['tag'],
+                                     'port': '443', 'network': 'tcp',
+                                     'domains': ['full:' + h for h in live.YOUTUBE_TCP]})
+        candidate, _, _ = live.plan(self.config, self.state, self.desired)
+        self.assertFalse(live.youtube_tls(candidate))
+        self.assertEqual(candidate['routing']['rules'][-2], rules[-2])
+
+    def test_youtube_never_replaces_a_non_direct_exit_or_an_unrelated_rule(self):
+        for direct in [{'protocol': 'vless', 'tag': 'direct'},
+                       {'protocol': 'freedom', 'tag': 'direct', 'settings': {'fragment': {'length': 10}}}]:
+            config = copy.deepcopy(self.config)
+            config['outbounds'].append(direct)
+            with self.assertRaises(ValueError):
+                live.youtube_tls(config)
+        self.config['outbounds'].append({'protocol': 'freedom', 'tag': 'direct'})
+        self.config['routing']['rules'].insert(0, {'ruleTag': live.YOUTUBE_TAG, 'outboundTag': 'AI:exit'})
+        with self.assertRaises(ValueError):
+            live.youtube_tls(self.config)
+
+    def test_existing_installation_preflights_new_outbound_without_touching_running_config(self):
+        import install_live_routes as installer
+        self.config['outbounds'].append({'protocol': 'freedom', 'tag': 'direct'})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'config.json'
+            path.write_text(json.dumps(self.config))
+            checked = []
+
+            def command(*args):
+                if args[:2] == ('uci', 'get'):
+                    return {'passwall2.main.node': 'split', 'passwall2.main.client_proxy': '1',
+                            'passwall2.split.default_node': '_direct'}[args[2]]
+                self.assertEqual(args[:4], (live.XRAY, 'run', '-test', '-c'))
+                checked.append(json.loads(Path(args[4]).read_text()))
+
+            with patch.object(installer, 'APP', path), patch.object(installer, 'INIT', path), \
+                    patch.object(installer, 'TOOL', path), patch.object(installer, 'patch', return_value=('', '')), \
+                    patch.object(live, 'CONFIG', path), patch.object(live, 'run', side_effect=command), \
+                    patch.object(live, 'verify'), patch.object(live, 'dns_pid'):
+                self.assertTrue(installer.check()[1])
+                self.assertEqual(json.loads(path.read_text()), self.config)
+                self.assertFalse(live.youtube_tls(checked[0]))
+                path.write_text(json.dumps(checked[0]))
+                self.assertFalse(installer.check()[1])
+                self.assertEqual(checked[0], checked[1])
+
     def test_hot_then_restore(self):
         candidate, servers, changed = live.plan(self.config, self.state, self.desired)
         self.assertEqual(changed, {'domain:example.org', 'domain:example.com'})
