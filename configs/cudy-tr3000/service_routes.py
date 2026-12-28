@@ -1,31 +1,43 @@
-"""PassWall2 rules that share the AI exit but need distinct FakeDNS addresses."""
+"""PassWall2 name lists for both initial setup and existing routers."""
 
 import json
 from pathlib import Path
 
-_SHARED = json.loads(Path(__file__).with_name('shared-rules.json').read_text())['passwall']
+SHARED = json.loads(Path(__file__).with_name('shared-rules.json').read_text())['passwall']
+
+# Keep existing exit choices separate from the public destination lists.
+DESTINATIONS = {
+    'Telegram': {
+        'domain_list': '\n'.join(['geosite:telegram', *('domain:' + h for h in SHARED['telegram'])]),
+        'ip_list': '\n'.join(['geoip:telegram', *SHARED['telegramNetworks']]),
+    },
+    'AI': {'domain_list': '\n'.join(('full:' if d == 'cdn.openaimerge.com' else 'domain:') + d
+                                    for d in SHARED['ai'])},
+    'Notion': {'domain_list': '\n'.join('domain:' + h for h in SHARED['notion'])},
+    'FluxerSignal': {'domain_list': 'domain:' + SHARED['fluxer']},
+}
 
 
 def _exact(service):
-    return tuple('full:' + host for host in _SHARED[service])
+    return tuple('full:' + host for host in SHARED[service])
 
 
+# Retain the router's existing suffix semantics for these names only.
+# Other Google services use the exact names from profiles/services.json.
+_GOOGLE_SUFFIXES = {
+    'ai.studio',
+    'aistudio.google.com',
+    'accounts.google.com',
+    'waa-pa.clients6.google.com',
+    'generativelanguage.googleapis.com',
+    'daily-cloudcode-pa.googleapis.com',
+    'alkalimakersuite-pa.clients6.google.com',
+    'webchannel-alkalimakersuite-pa.clients6.google.com',
+    'alkalimakersuiteapplets.pa.clients6.google.com',
+}
 SERVICES = {
-    'AIStudio': ('Google AI Studio', (
-        'domain:ai.studio',
-        'domain:aistudio.google.com',
-        'domain:accounts.google.com',
-        'domain:waa-pa.clients6.google.com',
-        'domain:generativelanguage.googleapis.com',
-        'domain:daily-cloudcode-pa.googleapis.com',
-        'domain:alkalimakersuite-pa.clients6.google.com',
-        'domain:webchannel-alkalimakersuite-pa.clients6.google.com',
-        'domain:alkalimakersuiteapplets.pa.clients6.google.com',
-        'full:cloudcode-pa.googleapis.com',
-        'full:aicode.googleapis.com',
-        'full:www.googleapis.com',
-        'full:play.googleapis.com',
-    )),
+    'AIStudio': ('Google AI Studio', tuple(('domain:' if h in _GOOGLE_SUFFIXES else 'full:') + h
+                                         for h in SHARED['google'])),
     'TwitchPlayback': ('Twitch playback API and playlist', _exact('twitchApi')),
     'OfficeSetup': ('Microsoft Office Click-to-Run', _exact('office')),
     'PortWatch': ('PortWatch VI', _exact('portwatch')),

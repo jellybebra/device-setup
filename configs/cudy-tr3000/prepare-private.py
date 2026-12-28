@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from service_routes import SERVICES, rule_options, split_options
+from service_routes import DESTINATIONS, SERVICES, rule_options, split_options
 
 
 def write_private(path, text):
@@ -97,24 +97,19 @@ def main():
     })
     config += section('shunt_rules', 'FluxerSignal', {
         'remarks': 'Fluxer voice signaling', 'group': 'Custom',
-        'network': 'tcp', 'port': '443', 'domain_list': 'domain:fluxer.media',
+        'network': 'tcp', 'port': '443', **DESTINATIONS['FluxerSignal'],
     })
     config += section('shunt_rules', 'Telegram', {
         'remarks': 'Telegram including media', 'group': 'Custom', 'network': 'tcp,udp',
-        'domain_list': 'geosite:telegram', 'ip_list': 'geoip:telegram',
+        **DESTINATIONS['Telegram'],
     })
     config += section('shunt_rules', 'AI', {
         'remarks': 'AI, Patreon and Medium via foreign exit', 'group': 'Custom', 'network': 'tcp,udp',
-        'domain_list': '\n'.join('domain:' + d for d in [
-            'openai.com', 'chatgpt.com', 'chatgpt.site', 'oaistatic.com', 'oaiusercontent.com',
-            'auth0.com', 'anthropic.com', 'claude.ai', 'grok.com', 'grokusercontent.com', 'x.ai',
-            'patreon.com', 'patreonusercontent.com',
-            'medium.com', 'mediumcdn.com',
-        ]) + '\nfull:cdn.openaimerge.com',
+        **DESTINATIONS['AI'],
     })
     config += section('shunt_rules', 'Notion', {
         'remarks': 'Notion including images', 'group': 'Custom', 'network': 'tcp,udp',
-        'domain_list': '\n'.join('domain:' + d for d in ['notion.com','notion.so','notion.site','notionusercontent.com','notion-static.com']),
+        **DESTINATIONS['Notion'],
     })
     for name in SERVICES:
         config += section('shunt_rules', name, rule_options(name, 'Custom'))

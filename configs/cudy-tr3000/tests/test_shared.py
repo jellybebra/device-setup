@@ -21,18 +21,34 @@ class SharedRules(unittest.TestCase):
         allowed = set(line.split('/')[1:-1])
         self.assertEqual(allowed, {
             'rr1---sn-hxb54vo-3gg6.googlevideo.com',
+            'rr2---sn-hxb54vo-3gg6.googlevideo.com',
             'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
             'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com',
         })
         sni = (ROOT / 'youtube-cache-sni.sh').read_text()
         patterns = re.findall(r"regexp:([^'\n]+)", sni)
-        self.assertEqual(len(patterns), 4)
-        for group in ('gvnuxaxjvh-3gg6', 'gvnuxaxjvh-3ggl', 'gvnuxaxjvh-3ggz', 'hxb54vo-3gg6'):
+        self.assertEqual(len(patterns), 3)
+        for group in ('gvnuxaxjvh-3gg6', 'gvnuxaxjvh-3ggz', 'hxb54vo-3gg6'):
             self.assertIn('*---sn-' + group + '.googlevideo.com/', dns)
             for i in (*range(1, 33), '01', '02', '100', '203', '10x'):
                 host = f'rr{i}---sn-{group}.googlevideo.com'
                 self.assertEqual(any(re.fullmatch(r, host) for r in patterns), host not in allowed, host)
         self.assertIn('iifname "br-lan"', (ROOT / '34-youtube-cache-sni.nft').read_text())
+
+    def test_re2_exceptions_keep_neighbors_even_with_multiple_digits(self):
+        numbers = ['1', '11', '13', '203', '301']
+        pattern = re.compile(sync.except_numbers(numbers))
+        for value in [str(i) for i in range(500)] + ['01', '', '1111', '20', '1x']:
+            self.assertEqual(bool(pattern.fullmatch(value)), value not in numbers, value)
+
+    def test_cached_and_dns_decisions_match(self):
+        dns = (ROOT / 'dns-select.conf').read_text()
+        blocked = {v[7:-1] for v in dns.splitlines() if v.startswith('local=/r')}
+        sni = (ROOT / 'youtube-cache-sni.sh').read_text()
+        self.assertEqual(set(re.findall(r"full:([^'\n]+)", sni)), blocked)
+        self.assertIn('rr5---sn-u14g55-5m.googlevideo.com', blocked)
+        self.assertIn('r1---sn-aj5go5-5i.googlevideo.com', blocked)
+        self.assertNotIn('gvnuxaxjvh-3ggl', dns + sni)
 
     def test_domain_validation(self):
         for text in ['x.example\n--new', 'test;echo', '*.example', 'example.com,other']:
@@ -54,8 +70,7 @@ class SharedRules(unittest.TestCase):
     def test_new_domains_propagate(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            for name in ('profiles/domains.json','profiles/dns.json','profiles/zapret.json','profiles/services.json',
-                         'profiles/youtube-start.json',
+            for name in ('profiles/revision','profiles/domains.json','profiles/dns.json','profiles/zapret.json','profiles/services.json',
                          'profiles/lists/vercel-ipv4.txt','resources/cloudfront-ipv4.txt',
                          'resources/cloudflare-ipv4.txt'):
                 (repo / name).parent.mkdir(exist_ok=True, parents=True)
@@ -63,10 +78,16 @@ class SharedRules(unittest.TestCase):
             path = repo / 'profiles/domains.json'
             domains = json.loads(path.read_text())
             domains['instagram'].append('images.example.org')
+            domains['openai'].append('files.example.org')
+            domains['gemini'].append('studio.example.org')
+            domains['telegram'].append('chat.example.org')
             domains['rutracker'].append('downloads.example.org')
             path.write_text(json.dumps(domains))
             files = sync.compile_rules(repo)
             data = json.loads(files['shared-rules.json'])
+            self.assertIn('files.example.org', data['passwall']['ai'])
+            self.assertIn('studio.example.org', data['passwall']['google'])
+            self.assertIn('chat.example.org', data['passwall']['telegram'])
             self.assertIn('images.example.org', data['social'])
             self.assertIn('images.example.org', data['quic'])
             self.assertIn('/images.example.org/', files['dns-select.conf'])

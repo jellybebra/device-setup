@@ -5,7 +5,24 @@ import shutil
 import subprocess
 import tempfile
 
-from service_routes import SERVICES, rule_options, split_options
+from service_routes import DESTINATIONS, SERVICES, rule_options, split_options
+
+
+def merge_lists(desired):
+    """Keep local destinations and never switch the exit of existing groups."""
+    for name, options in DESTINATIONS.items():
+        if current(name) != 'shunt_rules':
+            continue
+        if name == 'FluxerSignal' and (current(name + '.network'), current(name + '.port')) != ('tcp', '443'):
+            raise SystemExit('Review FluxerSignal port and protocol before syncing')
+        for field, names in options.items():
+            desired[name + '.' + field] = names
+    for key in list(desired):
+        if not key.endswith(('.domain_list', '.ip_list')):
+            continue
+        existing = (current(key) or '').splitlines()
+        missing = [line for line in desired[key].splitlines() if line not in existing]
+        desired[key] = '\n'.join(existing + missing)
 
 
 def settings(names=('AIStudio',)):
@@ -30,7 +47,7 @@ def current(key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--all', action='store_true', help='Include Twitch, Office and PortWatch')
+    parser.add_argument('--all', action='store_true', help='Include all shared destination groups')
     parser.add_argument('--check', action='store_true', help='Report UCI differences without applying them')
     args = parser.parse_args()
     if current('main.node') != 'split' or current('split.protocol') != '_shunt':
@@ -38,6 +55,8 @@ def main():
     if subprocess.check_output(['uci', 'changes', 'passwall2']).strip():
         raise SystemExit('Apply or revert pending PassWall2 changes first')
     desired = settings(SERVICES if args.all else ('AIStudio',))
+    if args.all:
+        merge_lists(desired)
     changes = {k: v for k, v in desired.items() if current(k) != v}
     if args.check:
         if changes:

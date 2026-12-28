@@ -40,6 +40,28 @@ def resolver(*options):
 
 @unittest.skipUnless(DNSMASQ and DIG, 'requires dnsmasq and dig')
 class MetaDNS(unittest.TestCase):
+    def test_exact_cache_exceptions_win_over_groups(self):
+        # Two local dnsmasq processes, no requests to external servers.
+        with resolver('--address=/#/192.0.2.1') as direct:
+            flags = ['--' + line.replace('#15357', '#' + direct)
+                     for line in CONFIG.read_text().splitlines()
+                     if line.startswith(('local=/', 'server=/rr', 'server=127.'))]
+            with resolver(*flags) as selector:
+                for prefix in ('rr1---sn-hxb54vo-3gg6', 'rr2---sn-hxb54vo-3gg6',
+                               'rr2---sn-gvnuxaxjvh-3gg6', 'rr4---sn-gvnuxaxjvh-3ggl',
+                               'rr4---sn-8ph2xajvh-8vbl', 'rr1---sn-8ph2xajvh-3ggs',
+                               'rr1---sn-8ph2xajvh-3ggl', 'redirector', 'rr3---sn-hxb54vo-3gg6',
+                               'rr5---sn-u14g55-5m', 'r1---sn-aj5go5-5i'):
+                    with self.subTest(prefix=prefix):
+                        answer = subprocess.check_output(
+                            [DIG, '@127.0.0.1', '-p', selector, prefix + '.googlevideo.com.',
+                             'A', '+noall', '+comments', '+answer', '+time=1', '+tries=1'],
+                            text=True, timeout=3)
+                        if prefix in ('rr3---sn-hxb54vo-3gg6', 'rr5---sn-u14g55-5m', 'r1---sn-aj5go5-5i'):
+                            self.assertIn('status: NXDOMAIN', answer)
+                        else:
+                            self.assertIn('192.0.2.1', answer)
+
     def test_static_only_on_ordinary_dns(self):
         routes = [line for line in CONFIG.read_text().splitlines() if line.startswith('server=')]
         # Use reserved documentation addresses for the two local answer pools.

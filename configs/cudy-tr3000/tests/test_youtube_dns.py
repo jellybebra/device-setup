@@ -18,8 +18,6 @@ ANSWER = f'{NAME} 1580 IN CNAME {ALIAS}\n{ALIAS} 3600 IN A 1.1.1.1'
 
 class YouTubeDnsTests(unittest.TestCase):
     def setUp(self):
-        self.startup = self.enterContext(patch.object(dns, 'STARTUP'))
-        self.startup.is_file.return_value = False
         self.answers = {NAME: ANSWER}
         self.blocked = set(dns.BLOCKED)
         self.elements = []
@@ -59,11 +57,11 @@ class YouTubeDnsTests(unittest.TestCase):
         line, = [v for v in config if v.startswith('server=/rr1---sn-')]
         self.assertEqual({name + '.' for name in line.split('/')[1:-1]}, set(dns.REGIONAL))
         self.elements = ['1.1.1.1']
-        expected = ('1.0.0.1', '8.8.8.8', '9.9.9.9')
+        expected = ('1.0.0.1', '8.8.8.8', '9.9.9.9', '8.8.4.4')
         for name, ip in zip(dns.REGIONAL, expected, strict=True):
             self.answers[name] = f'{name} 90 IN A {ip}'
         self.assertEqual(set(dns.REGIONAL_BLOCKED), {
-            'rr2---sn-hxb54vo-3gg6.googlevideo.com.',
+            'rr3---sn-hxb54vo-3gg6.googlevideo.com.',
             'rr3---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
         })
         self.blocked.update(dns.REGIONAL_BLOCKED)
@@ -80,20 +78,14 @@ class YouTubeDnsTests(unittest.TestCase):
                          [(ip, 'timeout', '90s') for ip in sorted(expected)])
         self.assertTrue(dns.check(regional=True))
 
-    def test_optional_startup_policy_checks_both_groups_and_only_repairs_backup(self):
-        self.startup.is_file.return_value = True
-        self.blocked.update([NAME, NAME.replace('3ggl', '3ggs')])
-        backup = NAME.replace('8ph2xajvh-3ggl', 'ug5onuxaxjvh-n8v6')
-        self.answers[backup] = f'{backup} 70 IN A 8.8.8.8'
-        self.assertTrue(dns.check(repair=True))
-        self.assertEqual(self.adds, [('{', '8.8.8.8', 'timeout', '70s', '}')])
-        self.blocked.remove(NAME)
-        self.assertFalse(dns.check(repair=True))
-        self.assertEqual(len(self.adds), 1)
+    def test_retired_startup_file_no_longer_overrides_the_common_rules(self):
+        self.assertNotIn('dns-youtube-start.conf', (path.parent / 'dns-select.init').read_text())
+        self.assertNotIn('8ph2', (path.parent / 'dns-select.conf').read_text())
+        self.assertNotIn('8ph2', (path.parent / 'youtube-cache-sni.sh').read_text())
 
     def test_dns_repair_refuses_unknown_names(self):
         with self.assertRaises(ValueError):
-            dns.allowed('rr2---sn-hxb54vo-3gg6.googlevideo.com.')
+            dns.allowed('rr3---sn-hxb54vo-3gg6.googlevideo.com.')
         self.run.assert_not_called()
 
     def test_repair_only_missing_honors_alias_ttl_and_is_idempotent(self):

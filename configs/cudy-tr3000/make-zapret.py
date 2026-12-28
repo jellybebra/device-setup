@@ -12,11 +12,7 @@ WEB = SHARED['web']
 CERT = SHARED['certificate']
 CDN = SHARED['cloudfront']
 
-WEB_GENERAL = (
-    '^discord.com,^updates.discord.com,^discord.gg,^gateway.discord.gg,^discordapp.com,'
-    '^cdn.discordapp.com,^media.discordapp.net,^images-ext-1.discordapp.net,^images-ext-2.discordapp.net,'
-    'x.com,twitter.com,twimg.com'
-)
+WEB_GENERAL = ','.join(SHARED['webGeneral'])
 
 
 def main():

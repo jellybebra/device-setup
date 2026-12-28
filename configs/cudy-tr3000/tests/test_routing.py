@@ -135,6 +135,32 @@ class RoutingTests(unittest.TestCase):
             app.main()
             mutation.assert_not_called()
 
+    def test_sync_existing_router_keeps_personal_entries_and_telegram_exit(self):
+        spec = importlib.util.spec_from_file_location('ai_update', ROOT / 'ai-studio-vpn.py')
+        app = importlib.util.module_from_spec(spec)
+        with patch.object(sys, 'path', [str(ROOT), *sys.path]):
+            spec.loader.exec_module(app)
+        existing = {
+            'AI': 'shunt_rules', 'AI.domain_list': 'domain:personal.example.org\ndomain:chatgpt.com',
+            'Telegram': 'shunt_rules', 'Telegram.domain_list': 'geosite:telegram',
+            'Telegram.ip_list': 'geoip:telegram', 'split.Telegram': '_direct',
+            'AIStudio.domain_list': 'full:work.example.org',
+        }
+        with patch.object(app, 'current', side_effect=existing.get):
+            desired = {'AIStudio.domain_list': 'full:gemini.google.com'}
+            app.merge_lists(desired)
+            self.assertNotIn('split.Telegram', desired)
+            self.assertNotIn('Notion.domain_list', desired)
+            self.assertIn('domain:personal.example.org', desired['AI.domain_list'])
+            self.assertIn('full:work.example.org', desired['AIStudio.domain_list'])
+            self.assertIn('domain:telegram-cdn.org', desired['Telegram.domain_list'])
+            self.assertIn('95.161.76.100/32', desired['Telegram.ip_list'])
+            self.assertEqual(desired['AI.domain_list'].splitlines().count('domain:chatgpt.com'), 1)
+            existing.update(desired)
+            once = desired.copy()
+            app.merge_lists(desired)
+            self.assertEqual(desired, once)
+
     def test_render_replaces_old_public_files_and_keeps_routing_disabled(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

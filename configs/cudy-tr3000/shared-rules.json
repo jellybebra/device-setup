@@ -1,4 +1,5 @@
 {
+  "revision": 34,
   "quic": [
     "youtube.com",
     "youtu.be",
@@ -15,6 +16,7 @@
     "twimg.com",
     "pscp.tv",
     "periscope.tv",
+    "dis.gd",
     "discord.com",
     "discord.gg",
     "discordapp.com",
@@ -43,9 +45,12 @@
     "ytimg.com",
     "youtubei.googleapis.com",
     "youtube.googleapis.com",
-    "yt3.googleusercontent.com"
+    "yt3.googleusercontent.com",
+    "youtubekids.com",
+    "youtubeembeddedplayer.googleapis.com"
   ],
   "social": [
+    "dis.gd",
     "discord.com",
     "discord.gg",
     "discordapp.com",
@@ -102,8 +107,90 @@
     ],
     "portwatch": [
       "portwatch-vi.xyz"
-    ]
+    ],
+    "google": [
+      "daily-cloudcode-pa.googleapis.com",
+      "cloudcode-pa.googleapis.com",
+      "aicode.googleapis.com",
+      "generativelanguage.googleapis.com",
+      "gemini.google.com",
+      "geminiweb-pa.clients.google.com",
+      "geminiweb-pa.clients6.google.com",
+      "gemini.gstatic.com",
+      "ai.studio",
+      "aistudio.google.com",
+      "waa-pa.clients6.google.com",
+      "alkalimakersuite-pa.clients6.google.com",
+      "webchannel-alkalimakersuite-pa.clients6.google.com",
+      "alkalimakersuiteapplets.pa.clients6.google.com",
+      "accounts.google.com",
+      "www.googleapis.com",
+      "play.googleapis.com"
+    ],
+    "telegram": [
+      "telegram.org",
+      "t.me",
+      "telegram.me",
+      "telegram.dog",
+      "tdesktop.com",
+      "telegra.ph",
+      "telesco.pe",
+      "telegram-cdn.org",
+      "telegramdownload.com"
+    ],
+    "notion": [
+      "notion.so",
+      "notion.site",
+      "notion.com",
+      "notionusercontent.com",
+      "notion-static.com"
+    ],
+    "ai": [
+      "openai.com",
+      "chatgpt.com",
+      "chatgpt.site",
+      "oaistatic.com",
+      "oaiusercontent.com",
+      "cdn.openaimerge.com",
+      "auth0.com",
+      "claude.ai",
+      "anthropic.com",
+      "grok.com",
+      "grokusercontent.com",
+      "x.ai",
+      "patreon.com",
+      "patreonusercontent.com",
+      "medium.com",
+      "mediumcdn.com"
+    ],
+    "telegramNetworks": [
+      "91.108.56.0/22",
+      "91.108.4.0/22",
+      "91.108.8.0/22",
+      "91.108.16.0/22",
+      "91.108.12.0/22",
+      "149.154.160.0/20",
+      "91.105.192.0/23",
+      "91.108.20.0/22",
+      "185.76.151.0/24",
+      "95.161.76.100/32"
+    ],
+    "fluxer": "fluxer.media"
   },
+  "webGeneral": [
+    "^discord.com",
+    "^updates.discord.com",
+    "^discord.gg",
+    "^gateway.discord.gg",
+    "^discordapp.com",
+    "^cdn.discordapp.com",
+    "^media.discordapp.net",
+    "^images-ext-1.discordapp.net",
+    "^images-ext-2.discordapp.net",
+    "x.com",
+    "twitter.com",
+    "twimg.com"
+  ],
   "web": {
     "names": [
       "^rutracker.net",

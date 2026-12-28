@@ -1,27 +1,28 @@
 """Verify YouTube DNS policy and optionally restore missing timed nft entries."""
 import argparse
 from ipaddress import IPv4Address
-from pathlib import Path
 import re
 import subprocess
 import time
 
 
+# BEGIN V2DPI caches
 BLOCKED = (
-    'rr4---sn-gvnuxaxjvh-3ggl.googlevideo.com.',
-    'rr4---sn-8ph2xajvh-8vbl.googlevideo.com.',
+    'rr4---sn-5goeen7y.googlevideo.com.',
+    'rr5---sn-u14g55-5m.googlevideo.com.',
 )
 REGIONAL = (
     'rr1---sn-hxb54vo-3gg6.googlevideo.com.',
+    'rr2---sn-hxb54vo-3gg6.googlevideo.com.',
     'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
     'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
 )
 REGIONAL_BLOCKED = (
-    'rr2---sn-hxb54vo-3gg6.googlevideo.com.',
     'rr3---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+    'rr3---sn-hxb54vo-3gg6.googlevideo.com.',
 )
+# END V2DPI caches
 SET = ('inet', 'fw4', 'youtube_video_v4')
-STARTUP = Path('/etc/dns-youtube-start.conf')
 
 
 def run(*args):
@@ -84,10 +85,6 @@ def check(repair=False, *, extra_rr=(), regional=False):
         neighbors = REGIONAL_BLOCKED if regional else ()
         numbers = sorted({4, *extra_rr})
         group = '8ph2xajvh-3ggl'
-        if STARTUP.is_file():
-            neighbors += tuple(f'rr{rr}---sn-8ph2xajvh-3gg{suffix}.googlevideo.com.'
-                               for rr in numbers for suffix in 'ls')
-            group = 'ug5onuxaxjvh-n8v6'
         for name in BLOCKED + neighbors:
             if query(name, 'NXDOMAIN'):
                 raise ValueError

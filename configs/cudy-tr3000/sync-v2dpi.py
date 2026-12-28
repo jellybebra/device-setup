@@ -54,6 +54,74 @@ def strategy(flags):
     return f'{action}:repeats={repeats}:tcp_ts={delta}'
 
 
+def except_numbers(numbers):
+    """RE2 prefix matching every non-dot string except the listed numbers."""
+    if not numbers:
+        return r'[^.]*'
+    digits = sorted({n[0] for n in numbers if n})
+    if not digits:
+        return r'[^.]+'
+    branches = ['[^' + ''.join(digits) + '.][^.]*']
+    for digit in digits:
+        tails = [n[1:] for n in numbers if n.startswith(digit)]
+        branches.append(digit + except_numbers(tails))
+    return '(' + '|'.join(branches) + ')' + ('' if '' in numbers else '?')
+
+
+def youtube_files(root, dns):
+    """Compile both DNS and cached-IP decisions from the same three lists."""
+    blocked = dns['youtubeCaches']['domain']
+    allowed = dns['youtubeRegionalTcp']['domain']
+    groups = dns['youtubeGroups']['groups']
+    if (dns['youtubeCaches'] != dict(action='predefined', rcode='NXDOMAIN', domain=blocked) or
+            dns['youtubeRegionalTcp'] != dict(action='route', server='direct-doh', domain=allowed) or
+            dns['youtubeGroups'] != dict(action='predefined', rcode='NXDOMAIN', groups=groups)):
+        raise ValueError('Unsupported YouTube DNS action')
+    if any(not names or len(set(names)) != len(names) for names in (blocked, allowed, groups)):
+        raise ValueError('Missing or duplicate cache rules')
+    if set(blocked) & set(allowed) or not all(re.fullmatch(r'[a-z0-9-]+', g) for g in groups):
+        raise ValueError('Conflicting or invalid cache rules')
+    if not all(re.fullmatch(r'rr?[0-9]+---sn-[a-z0-9-]+\.googlevideo\.com', h) for h in blocked):
+        raise ValueError('Invalid cache name')
+    exceptions = {g: [] for g in groups}
+    for name in allowed:
+        match = re.fullmatch(r'rr([0-9]+)---sn-([a-z0-9-]+)\.googlevideo\.com', name)
+        if not match or match[2] not in groups:
+            raise ValueError('Unmatched regional TCP exception')
+        exceptions[match[2]].append(match[1])
+
+    probes = [h.removesuffix('.googlevideo.com') + '.c.youtube.com' for h in blocked]
+    routes = ['local=/*---sn-' + g + '.googlevideo.com/' for g in groups]
+    # Keep lines below the dnsmasq configuration buffer even as the lists grow.
+    routes += ['local=/' + h + '/' for h in blocked + probes]
+    routes.append('server=/' + '/'.join(allowed) + '/127.0.0.1#15357')
+    if any(len(line) >= 1024 for line in routes):
+        raise ValueError('Split overlong dnsmasq route')
+    patterns = [f'regexp:^rr{except_numbers(numbers)}---sn-{g}' + r'\.googlevideo\.com$'
+                for g, numbers in exceptions.items()]
+    patterns += ['full:' + h for h in blocked + probes]
+    sni = "uci set passwall2.YouTubeCacheSNI.domain_list='" + '\n'.join(patterns) + "'"
+    neighbors = [f'rr{next(n for n in range(1, 100) if str(n) not in numbers)}---sn-{g}.googlevideo.com'
+                 for g, numbers in exceptions.items() if numbers]
+
+    def constant(key, names):
+        return key + ' = (\n' + ''.join(f"    '{name}.',\n" for name in names) + ')'
+
+    checks = '\n'.join([constant('BLOCKED', blocked[:2]), constant('REGIONAL', allowed),
+                        constant('REGIONAL_BLOCKED', neighbors)])
+
+    def update(name, text):
+        data = (root / name).read_text()
+        start, end = '# BEGIN V2DPI caches\n', '# END V2DPI caches\n'
+        if data.count(start) != 1 or data.count(end) != 1 or data.index(start) >= data.index(end):
+            raise ValueError(f'Invalid generated section in {name}')
+        return data.split(start)[0] + start + text + '\n' + end + data.split(end)[1]
+
+    return {'dns-select.conf': update('dns-select.conf', '\n'.join(routes)),
+            'youtube-cache-sni.sh': update('youtube-cache-sni.sh', sni),
+            'youtube_dns.py': update('youtube_dns.py', checks)}
+
+
 def compile_rules(repo, root=ROOT):
     profiles = repo / 'profiles'
     groups = json.loads((profiles / 'domains.json').read_text())
@@ -78,12 +146,18 @@ def compile_rules(repo, root=ROOT):
             for item in hosts(value[1:]) if value.startswith('@') else [domain(value)]:
                 yield ('^' if token.startswith('^') else '') + item
 
-    def common_service(name):
+    def common_service(name, field='domain'):
         rule = services[name]
-        if set(rule) != {'domain', 'outbound'} or rule['outbound'] != 'vless':
+        if set(rule) != {field, 'outbound'} or rule['outbound'] != 'vless':
             raise ValueError(f'Review the Cudy exit for {name}')
-        names = rule['domain']
-        return [domain(v) for v in (names if isinstance(names, list) else [names])]
+        names = rule[field]
+        if isinstance(names, str):
+            names = [names]
+        result = [h for item in names for h in
+                  (hosts(item[1:]) if item.startswith('@') else [domain(item)])]
+        if not result or len(result) != len(set(result)):
+            raise ValueError(f'Empty or duplicate names for {name}')
+        return result
 
     def section_for(transport, selector):
         result, = [s for s in sections if '--filter-' + transport in s and selector in s]
@@ -99,14 +173,46 @@ def compile_rules(repo, root=ROOT):
     quic, = [s for s in sections if '--filter-udp=443' in s and '--filter-l7=quic' in s
              and any(f.startswith('--hostlist-domains=') and '@youtube' in f.split('=', 1)[1].split(',')
                      for f in s)]
+    revision = int((profiles / 'revision').read_text())
+    if revision <= 0:
+        raise ValueError('Invalid V2DPI revision')
     data = {
+        'revision': revision,
         'quic': list(render(quic)),
-        'google': hosts('youtube'),
+        'google': hosts('youtube') + hosts('youtubeKids') + hosts('youtubeEmbed'),
         'social': sum((hosts(k) for k in ('discord', 'instagram', 'facebook', 'twitter')), []),
         'vercel': hosts('vercel'),
         'ingress': networks(profiles / 'lists/vercel-ipv4.txt'),
         'passwall': {k: common_service(k) for k in ('twitchApi', 'office', 'portwatch')},
     }
+    vpn = data['passwall']
+    vpn['google'] = common_service('google')
+    all_sites = common_service('tunnelDomains', 'domain_suffix')
+    vpn['telegram'] = hosts('telegram')
+    vpn['notion'] = hosts('notion')
+    assigned = set(vpn['telegram'] + vpn['notion'])
+    if not assigned.issubset(all_sites) or len(assigned) != len(vpn['telegram']) + len(vpn['notion']):
+        raise ValueError('Inconsistent Telegram or Notion routes')
+    vpn['ai'] = [name for name in all_sites if name not in assigned]
+    if services['telegram'].get('outbound') != 'vless':
+        raise ValueError('Review the Cudy Telegram exit')
+    vpn['telegramNetworks'] = [str(ipaddress.IPv4Network(n)) for n in services['telegram']['ip_cidr']]
+    if not vpn['telegramNetworks'] or any(int(n.split('/')[1]) < 8 for n in vpn['telegramNetworks']):
+        raise ValueError('Unexpected Telegram networks')
+    fluxer = services['fluxerSignaling']
+    vpn['fluxer'] = domain(fluxer['domain_suffix'])
+    if fluxer != dict(domain_suffix=vpn['fluxer'], network='tcp', port=443, outbound='vless'):
+        raise ValueError('Review the Cudy signaling route')
+    # Preserve the Cudy-specific TCP profile on discord.media.
+    general, = [s for s in sections if '--filter-tcp=443' in s
+                and any(f.startswith('--hostlist-domains=^discord.com,') for f in s)]
+    # The router groups X media with the early TCP profile. The desktop
+    # has a separate strategy for the media suffix and its individual hosts.
+    media_hosts = {services[key][0]['domain'] for key in ('twitter', 'twitterVideo')}
+    media_suffixes = [suffix for suffix in hosts('twitter')
+                      if any(host.endswith('.' + suffix) for host in media_hosts)]
+    data['webGeneral'] = list(dict.fromkeys([n for n in render(general) if n != 'discord.media']
+                                            + media_suffixes))
     for key, port, selector in [
         ('web', '443', '^@rutracker,@protonVpn'),
         ('certificate', '80', '@protonVpn,^@protonCrl'),
@@ -118,19 +224,10 @@ def compile_rules(repo, root=ROOT):
         transport: strategy(section_for(transport, '--ipset=[списки]/cloudfront-ipv4.txt'))
         for transport in ('tcp=443', 'udp=443', 'tcp=80')
     }
-    # Keep the Cudy-specific region, ports and cache exclusions intact.
-    dns = (root / 'dns-select.conf').read_text()
-    # Do not silently enable a new TCP route without its matching PassWall rule.
+    # Keep the LAN's resolver ports and credentials local.
     dns_rules = json.loads((profiles / 'dns.json').read_text())
-    youtube = dns_rules['youtubeRegionalTcp']['domain']
-    if set(youtube) != {'rr1---sn-hxb54vo-3gg6.googlevideo.com',
-                        'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
-                        'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com'}:
-        raise ValueError('Review YouTubeCacheSNI before changing regional TCP exceptions')
-    dns, count = re.subn(r'^server=/rr1---sn-[^\n]+/127\.0\.0\.1#15357$',
-                         'server=/' + '/'.join(youtube) + '/127.0.0.1#15357', dns, flags=re.M)
-    if count != 1:
-        raise ValueError('Expected exactly one regional YouTube DNS entry')
+    result = youtube_files(root, dns_rules)
+    dns = result['dns-select.conf']
     # Older catalogs have no metaDirect. Keep this exact Cudy exception when
     # importing them, but require review before mirroring any broader policy.
     static = 'static.cdninstagram.com'
@@ -145,15 +242,8 @@ def compile_rules(repo, root=ROOT):
         f'server=/{meta}/127.0.0.1#15358\nserver=/{static}/127.0.0.1#15357', dns, flags=re.M)
     if count != 1:
         raise ValueError('Expected exactly one Meta DNS entry')
-    startup = json.loads((profiles / 'youtube-start.json').read_text())
-    groups = startup['groups']
-    if groups != ['8ph2xajvh-3ggl', '8ph2xajvh-3ggs'] or not all(
-            re.fullmatch(startup['pattern'], f'rr1---sn-{group}.googlevideo.com') for group in groups):
-        raise ValueError('Review the optional YouTube DNS policy and its backup cache checks')
-    result = {'shared-rules.json': json.dumps(data, ensure_ascii=False, indent=2) + '\n',
-              'dns-select.conf': dns,
-              'dns-youtube-start.conf': 'local=/' + ''.join(
-                  f'*---sn-{group}.googlevideo.com/' for group in groups) + '\n'}
+    result.update({'shared-rules.json': json.dumps(data, ensure_ascii=False, indent=2) + '\n',
+                   'dns-select.conf': dns})
     for key in ('cloudflare-ipv4.txt', 'cloudfront-ipv4.txt'):
         result[key] = '\n'.join(networks(repo / 'resources' / key)) + '\n'
     return result
