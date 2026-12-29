@@ -56,6 +56,7 @@ def split_options(node, names=SERVICES):
     # Distinguish shared CDN addresses from entries in PassWall's direct IP cache.
     options = {'fakedns': '1'}
     for name in names:
-        options[name] = node
-        options[f'{name}_fakedns'] = '1'
+        # PortWatch must resolve to the real address for zapret2 on the LAN.
+        options[name] = '_direct' if name == 'PortWatch' else node
+        options[f'{name}_fakedns'] = '0' if name == 'PortWatch' else '1'
     return options

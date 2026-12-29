@@ -1,5 +1,5 @@
 {
-  "revision": 37,
+  "revision": 38,
   "quic": [
     "youtube.com",
     "youtu.be",
@@ -94,6 +94,10 @@
     "216.230.86.0/24",
     "76.223.126.88/32"
   ],
+  "portwatchTls": [
+    "fake:blob=flow_max:repeats=4:tcp_ts=-600000",
+    "multisplit:pos=1:seqovl=480:seqovl_pattern=flow_stun"
+  ],
   "passwall": {
     "twitchApi": [
       "usher.ttvnw.net",
@@ -124,8 +128,7 @@
       "webchannel-alkalimakersuite-pa.clients6.google.com",
       "alkalimakersuiteapplets.pa.clients6.google.com",
       "accounts.google.com",
-      "www.googleapis.com",
-      "play.googleapis.com"
+      "www.googleapis.com"
     ],
     "telegram": [
       "telegram.org",
@@ -135,8 +138,7 @@
       "tdesktop.com",
       "telegra.ph",
       "telesco.pe",
-      "telegram-cdn.org",
-      "telegramdownload.com"
+      "telegram-cdn.org"
     ],
     "notion": [
       "notion.so",
@@ -152,7 +154,6 @@
       "oaistatic.com",
       "oaiusercontent.com",
       "cdn.openaimerge.com",
-      "auth0.com",
       "claude.ai",
       "anthropic.com",
       "grok.com",

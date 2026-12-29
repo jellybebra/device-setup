@@ -54,6 +54,22 @@ def strategy(flags):
     return f'{action}:repeats={repeats}:tcp_ts={delta}'
 
 
+def portwatch_tls(flags):
+    # Keep both operations on a single TLS profile in nfqws2. The fake
+    # ClientHello and the pattern used for the overlap are different blobs.
+    modifiers = [f for f in flags if f.startswith('--dpi-desync')]
+    opts = dict(f[2:].split('=', 1) for f in modifiers)
+    if len(opts) != len(modifiers) or opts != {
+            'dpi-desync': 'fake,multisplit', 'dpi-desync-split-pos': '1',
+            'dpi-desync-split-seqovl': '480', 'dpi-desync-repeats': '4',
+            'dpi-desync-fooling': 'ts', 'dpi-desync-ts-increment': '-600000',
+            'dpi-desync-split-seqovl-pattern': '[списки]/stun2.bin',
+            'dpi-desync-fake-tls': '[списки]/tls_clienthello_max_ru.bin'}:
+        raise ValueError('Review the PortWatch HTTPS strategy')
+    return ['fake:blob=flow_max:repeats=4:tcp_ts=-600000',
+            'multisplit:pos=1:seqovl=480:seqovl_pattern=flow_stun']
+
+
 def except_numbers(numbers):
     """RE2 prefix matching every non-dot string except the listed numbers."""
     if not numbers:
@@ -189,9 +205,11 @@ def compile_rules(repo, root=ROOT):
         'social': sum((hosts(k) for k in ('discord', 'instagram', 'facebook', 'twitter')), []),
         'vercel': hosts('vercel'),
         'ingress': networks(profiles / 'lists/vercel-ipv4.txt'),
-        'passwall': {k: common_service(k) for k in ('twitchApi', 'office', 'portwatch')},
+        'portwatchTls': portwatch_tls(section_for('tcp=443', '--hostlist-domains=^@portwatch')),
+        'passwall': {k: common_service(k) for k in ('twitchApi', 'office')},
     }
     vpn = data['passwall']
+    vpn['portwatch'] = hosts('portwatch')
     vpn['google'] = common_service('google')
     all_sites = common_service('tunnelDomains', 'domain_suffix')
     vpn['telegram'] = hosts('telegram')

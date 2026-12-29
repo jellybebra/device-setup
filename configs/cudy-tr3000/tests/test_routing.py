@@ -56,6 +56,20 @@ def render(root):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_portwatch_https_precedes_cdn_rules_and_uses_the_tested_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
+                           check=True, capture_output=True)
+            for mode in ('alt9', 'alt11', 'exp'):
+                config = (Path(tmp) / f'config.{mode}').read_text()
+                lines = config.splitlines()
+                rule, = [line for line in lines if 'portwatch-vi.xyz' in line]
+                self.assertTrue(rule.startswith('--filter-tcp=443 --hostlist-domains=^portwatch-vi.xyz '))
+                self.assertIn('--payload=tls_client_hello --lua-desync=fake:blob=flow_max:repeats=4:tcp_ts=-600000 '
+                              '--lua-desync=multisplit:pos=1:seqovl=480:seqovl_pattern=flow_stun', rule)
+                self.assertIn('--blob=flow_max:0x' + (ROOT / 'tls_clienthello_max_ru.bin').read_bytes().hex(), config)
+                self.assertLess(config.index(rule), config.index('/ipset/cloudflare.txt'))
+
     def test_x_video_uses_multisplit_before_generic_cdn_rules(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
@@ -128,10 +142,15 @@ class RoutingTests(unittest.TestCase):
                 patch.object(sys, 'argv', ['ai-studio-vpn.py', '--all', '--check']), \
                 patch.object(app.subprocess, 'check_output', return_value=b''), \
                 patch.object(app.subprocess, 'run') as mutation, patch('builtins.print'):
-            with self.assertRaisesRegex(SystemExit, 'split.PortWatch'):
+            with self.assertRaisesRegex(SystemExit, 'split.AIStudio'):
                 app.main()
             for name in app.SERVICES:
-                config['split.' + name] = 'another'
+                if name != 'PortWatch':
+                    config['split.' + name] = 'another'
+            config.update({'split.PortWatch': 'vpn', 'split.PortWatch_fakedns': '1'})
+            with self.assertRaisesRegex(SystemExit, 'split.PortWatch'):
+                app.main()
+            config.update({'split.PortWatch': '_direct', 'split.PortWatch_fakedns': '0'})
             app.main()
             mutation.assert_not_called()
 
@@ -141,10 +160,11 @@ class RoutingTests(unittest.TestCase):
         with patch.object(sys, 'path', [str(ROOT), *sys.path]):
             spec.loader.exec_module(app)
         existing = {
-            'AI': 'shunt_rules', 'AI.domain_list': 'domain:personal.example.org\ndomain:chatgpt.com',
-            'Telegram': 'shunt_rules', 'Telegram.domain_list': 'geosite:telegram',
+            'AI': 'shunt_rules',
+            'AI.domain_list': 'domain:personal.example.org\ndomain:chatgpt.com\ndomain:auth0.com\nfull:login.auth0.com',
+            'Telegram': 'shunt_rules', 'Telegram.domain_list': 'geosite:telegram\ndomain:telegramdownload.com',
             'Telegram.ip_list': 'geoip:telegram', 'split.Telegram': '_direct',
-            'AIStudio.domain_list': 'full:work.example.org',
+            'AIStudio.domain_list': 'full:work.example.org\nfull:play.googleapis.com\nfull:play.google.com',
         }
         with patch.object(app, 'current', side_effect=existing.get):
             desired = {'AIStudio.domain_list': 'full:gemini.google.com'}
@@ -153,13 +173,25 @@ class RoutingTests(unittest.TestCase):
             self.assertNotIn('Notion.domain_list', desired)
             self.assertIn('domain:personal.example.org', desired['AI.domain_list'])
             self.assertIn('full:work.example.org', desired['AIStudio.domain_list'])
+            self.assertNotIn('domain:auth0.com', desired['AI.domain_list'].splitlines())
+            self.assertIn('full:login.auth0.com', desired['AI.domain_list'].splitlines())
+            self.assertNotIn('full:play.googleapis.com', desired['AIStudio.domain_list'].splitlines())
+            self.assertIn('full:play.google.com', desired['AIStudio.domain_list'].splitlines())
             self.assertIn('domain:telegram-cdn.org', desired['Telegram.domain_list'])
+            self.assertNotIn('domain:telegramdownload.com', desired['Telegram.domain_list'].splitlines())
             self.assertIn('95.161.76.100/32', desired['Telegram.ip_list'])
             self.assertEqual(desired['AI.domain_list'].splitlines().count('domain:chatgpt.com'), 1)
             existing.update(desired)
             once = desired.copy()
             app.merge_lists(desired)
             self.assertEqual(desired, once)
+            existing['PortWatch.domain_list'] = 'full:work.example.org\nfull:portwatch-vi.xyz'
+            desired = {'PortWatch.domain_list': 'full:portwatch-vi.xyz', 'split.PortWatch': '_direct',
+                       'split.PortWatch_fakedns': '0'}
+            app.merge_lists(desired)
+            self.assertEqual(desired['PortWatch.domain_list'], 'full:work.example.org')
+            self.assertNotIn('split.PortWatch', desired)
+            self.assertNotIn('split.PortWatch_fakedns', desired)
 
     def test_render_replaces_old_public_files_and_keeps_routing_disabled(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -176,7 +208,9 @@ class RoutingTests(unittest.TestCase):
             self.assertNotIn('split.Cloudflare', config)
             self.assertEqual(config['split.fakedns'], '1')
             self.assertIn('domain:chatgpt.site', config['AI.domain_list'].splitlines())
-            for name in ('AIStudio', 'TwitchPlayback', 'PortWatch', 'OfficeSetup'):
+            self.assertEqual(config['split.PortWatch'], '_direct')
+            self.assertEqual(config['split.PortWatch_fakedns'], '0')
+            for name in ('AIStudio', 'TwitchPlayback', 'OfficeSetup'):
                 self.assertEqual(config['split.' + name], config['split.AI'])
                 self.assertEqual(config[f'split.{name}_fakedns'], '1')
             self.assertIn('domain:daily-cloudcode-pa.googleapis.com', config['AIStudio.domain_list'])

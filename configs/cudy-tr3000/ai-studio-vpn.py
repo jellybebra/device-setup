@@ -1,4 +1,4 @@
-"""Align AI Studio or all managed FakeDNS rules with the current AI exit."""
+"""Update AI Studio or all managed service routes on a Cudy router."""
 import argparse
 from pathlib import Path
 import shutil
@@ -8,8 +8,16 @@ import tempfile
 from service_routes import DESTINATIONS, SERVICES, rule_options, split_options
 
 
+# Match only the former catalog entries in their original PassWall2 groups.
+RETIRED = {
+    'AIStudio.domain_list': 'full:play.googleapis.com',
+    'AI.domain_list': 'domain:auth0.com',
+    'Telegram.domain_list': 'domain:telegramdownload.com',
+}
+
+
 def merge_lists(desired):
-    """Keep local destinations and never switch the exit of existing groups."""
+    """Keep local destinations on their existing exits."""
     for name, options in DESTINATIONS.items():
         if current(name) != 'shunt_rules':
             continue
@@ -20,8 +28,21 @@ def merge_lists(desired):
     for key in list(desired):
         if not key.endswith(('.domain_list', '.ip_list')):
             continue
-        existing = (current(key) or '').splitlines()
-        missing = [line for line in desired[key].splitlines() if line not in existing]
+        existing = [line for line in (current(key) or '').splitlines()
+                    if line != RETIRED.get(key)]
+        managed = desired[key].splitlines()
+        if key == 'PortWatch.domain_list':
+            # The stock shunt changes from VPN to direct. Leave a customized
+            # shunt on its previous exit and use the LAN default for PortWatch.
+            extra = [line for line in existing if line not in managed]
+            if any(line.strip() and not line.lstrip().startswith('#') for line in extra) or current('PortWatch.ip_list'):
+                for option in list(desired):
+                    if option in ('PortWatch', 'split.PortWatch', 'split.PortWatch_fakedns') or option.startswith('PortWatch.'):
+                        del desired[option]
+                if existing != extra:
+                    desired[key] = '\n'.join(extra) or '# PortWatch uses the direct LAN route'
+                continue
+        missing = [line for line in managed if line not in existing]
         desired[key] = '\n'.join(existing + missing)
 
 
@@ -61,7 +82,7 @@ def main():
     if args.check:
         if changes:
             raise SystemExit('Settings differ: ' + ', '.join(changes))
-        print('Selected routes match the AI exit.')
+        print('Selected service routes match the catalog.')
         return
     remove_old_node = False
     if current('ai_studio_fi.remarks') == 'AI Studio Finland':

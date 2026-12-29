@@ -75,6 +75,8 @@ class SharedRules(unittest.TestCase):
 
     def test_unknown_strategy_never_silently_translated(self):
         with self.assertRaises(ValueError):
+            sync.portwatch_tls(['--dpi-desync=fake,multisplit', '--dpi-desync-fake-tls=other.bin'])
+        with self.assertRaises(ValueError):
             sync.strategy(['--dpi-desync=fake','--dpi-desync-repeats=5',
                            '--dpi-desync-fake-quic=[списки]/quic_initial_www_google_com.bin',
                            '--filter-l7=quic', '--dpi-desync-other=1'])

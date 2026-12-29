@@ -100,7 +100,7 @@ ssh cudy 'sh /root/cudy-backup.sh >&2 && sysupgrade -b -' > "$backup/openwrt.tar
 | Proton VPN | [Сайт](https://protonvpn.com/) и поддомены `protonvpn.com`, включая [личный кабинет](https://account.protonvpn.com/downloads) и API входа, открываются напрямую через `hostfakesplit` на TCP/443. Для перенаправления с HTTP на HTTPS и загрузки списка отозванных сертификатов Let’s Encrypt с `yr2.c.lencr.org` применяется `fake` на TCP/80. |
 | SoundCloud | Сайт и API (`soundcloud.com`), обложки и скрипты (`sndcdn.com`), аудио (`soundcloud.cloud`) идут напрямую через zapret2 для всех устройств за Cudy. |
 | Amazon CloudFront | Для [подсетей IPv4](../configs/cudy-tr3000/cloudfront-ipv4.txt) zapret2 применяет `fake` к HTTPS и QUIC на порту 443 и `hostfakesplit` к HTTP на TCP/80. У отдельных правил сервисов и маршрутов PassWall2 приоритет выше. |
-| PortWatch VI | PassWall2 направляет `portwatch-vi.xyz` через VLESS для всех устройств за Cudy. [Скрипт настройки](../configs/cudy-tr3000/portwatch-routing.sh) |
+| PortWatch VI | Для точного имени `portwatch-vi.xyz` используется прямой выход без FakeDNS. На TCP/443 zapret2 применяет `fake` и `multisplit` для всех устройств в локальной сети. [Скрипт настройки](../configs/cudy-tr3000/portwatch-routing.sh) |
 | Установщик Microsoft Office | Click-to-Run получает конфигурацию региона у `ecs.office.com` и загружает установочные пакеты через VLESS. |
 | Instagram | Сайт, API, короткие ссылки и медиасерверы используют прямой маршрут с zapret2. DNS роутера возвращает публичные IPv4-адреса Meta. |
 | X | Сайт, API и ресурсы Twimg используют адреса из обычного DNS. Для HTTPS на этих именах действует профиль Flowseal `general`. |
@@ -114,7 +114,7 @@ ssh cudy 'sh /root/cudy-backup.sh >&2 && sysupgrade -b -' > "$backup/openwrt.tar
 | Patreon и Medium | Сайты и медиаматериалы на `patreon.com`, `patreonusercontent.com`, `medium.com`, `mediumcdn.com` и их поддоменах используют VLESS для всех устройств по TCP и UDP. Для работающего роутера с поддержкой обновления без перезапуска выполните `ssh cudy /opt/xray/cudy-routes vpn patreon.com patreonusercontent.com medium.com mediumcdn.com`. |
 | Grok и Grok Imagine | Для всех устройств за Cudy правило AI направляет `grok.com`, `grokusercontent.com`, `x.ai` и их поддомены через VLESS по TCP и UDP. Для действующей установки с поддержкой горячего обновления выполните `ssh cudy /opt/xray/cudy-routes vpn grok.com grokusercontent.com x.ai`. |
 | Telegram, OpenAI, Anthropic, Notion | Через VLESS по правилам PassWall2. Для всех устройств за Cudy домен `chatgpt.site` и его поддомены используют тот же выход, что и `chatgpt.com`. [Обновление правил ChatGPT](../configs/cudy-tr3000/chatgpt-cdn-vpn.sh) |
-| Google AI Studio и Antigravity | Сайт AI Studio, Gemini API, служебные домены Playground и запросы Antigravity к `daily-cloudcode-pa.googleapis.com` используют тот же выход VLESS, что и OpenAI, по TCP и QUIC. Через этот же выход идут `accounts.google.com`, `cloudcode-pa.googleapis.com`, `aicode.googleapis.com`, `www.googleapis.com` и `play.googleapis.com`, включая обращения других приложений к этим именам. |
+| Google AI Studio и Antigravity | Сайт AI Studio, Gemini API, служебные домены Playground и запросы Antigravity к `daily-cloudcode-pa.googleapis.com`, `cloudcode-pa.googleapis.com` и `aicode.googleapis.com` используют тот же выход VLESS, что и OpenAI, по TCP и QUIC. Через него же идут запросы всех приложений к `accounts.google.com` и `www.googleapis.com`. Для `play.googleapis.com` действуют общие правила. |
 
 Общий маршрут PassWall2 — прямой. Пустое правило, назначенное на VPN, способно перехватить весь оставшийся
 трафик. Правила Cloudflare охватывают опубликованные диапазоны сети. Сайты с собственными адресами могут
@@ -174,6 +174,10 @@ python3 -m unittest discover -s configs/cudy-tr3000/tests
 воспроизводимого потока и убедитесь, что счётчик кадров растёт.
 [Настройка Twitch](../configs/cudy-tr3000/twitch-routing.sh)
 
+Перед переключением PortWatch на прямой выход обновите профили zapret2 из той же ревизии каталога.
+[Генератор](../configs/cudy-tr3000/make-zapret.py) встраивает в них [шаблон](../configs/cudy-tr3000/tls_clienthello_max_ru.bin) из [репозитория Flowseal](https://github.com/Flowseal/zapret-mac-discord-youtube/blob/94c3b5125b4904ce2f6aec0e2197fe17f2fadf14/macos/Payload/bin/tls_clienthello_max_ru.bin) под [лицензией MIT](../configs/cudy-tr3000/FLOWSEAL-LICENSE.txt).
+Для смены только этого маршрута выполните `sh portwatch-routing.sh` на Cudy. При проверке из LAN дождитесь загрузки изображения `/assets/img/hero-miami.jpg` целиком. В тесте на macOS со старыми правилами уже после ответа HTTP 200 передача останавливалась. На самом Cudy новую стратегию ещё предстоит проверить.
+
 Для онлайн-установки Office примените на Cudy `sh office-routing.sh`. Скрипт направляет четыре имени Click-to-Run через узел правила AI. При проверке с Windows после смены маршрута служба ECS обновила код страны с `RU` на `DE`. Office кэширует ответ, поэтому при повторной ошибке `RegionalBlocks` проверьте значение `CountryCode` в `HKCU\Software\Microsoft\Office\16.0\Common\ExperimentConfigs\Ecs`. [Настройка маршрута Office](../configs/cudy-tr3000/office-routing.sh)
 
 Для перехода с прежней настройки Instagram выполните на Cudy `sh instagram-routing.sh`.
@@ -188,8 +192,11 @@ python3 -m unittest discover -s configs/cudy-tr3000/tests
 [`service_routes.py`](../configs/cudy-tr3000/service_routes.py) и [`shared-rules.json`](../configs/cudy-tr3000/shared-rules.json) в один каталог.
 Команда `python3 ai-studio-vpn.py --all --check` сверяет с общей таблицей правила
 AI Studio, Twitch, Office, PortWatch и списки существующих групп AI, Telegram, Notion и Fluxer.
-В режиме `--all` недостающие назначения добавляются с сохранением пользовательских строк. Если
-имя исчезло из общего каталога, проверьте его вручную перед удалением с роутера.
+В режиме `--all` скрипт переводит PortWatch на прямой маршрут, добавляет недостающие назначения
+и убирает устаревшие записи `full:play.googleapis.com` из AIStudio, `domain:auth0.com` из AI
+и `domain:telegramdownload.com` из Telegram.
+Вход через `auth0.openai.com` охватывает правило `domain:openai.com`.
+Остальные строки сохраняются, включая пользовательские домены.
 Команда `python3 ai-studio-vpn.py --all` применяет отличия
 за один перезапуск PassWall2 и dnsmasq. Без `--all` меняется только AI Studio.
 Скрипт назначает правилу AI Studio узел из `passwall2.split.AI`. Если правило AI использует

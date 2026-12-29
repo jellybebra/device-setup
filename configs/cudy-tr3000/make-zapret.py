@@ -30,12 +30,16 @@ def main():
     # Same MIT-licensed payload as V2DPI's pinned Flowseal engine. Embed it in
     # each generated config so the router can load the profile on its own.
     general_pattern = Path(__file__).with_name('tls_clienthello_4pda_to.bin').read_bytes()
+    portwatch_pattern = Path(__file__).with_name('tls_clienthello_max_ru.bin').read_bytes()
+    portwatch_names = ','.join('^' + host for host in SHARED['passwall']['portwatch'])
+    portwatch_tls = ' '.join('--lua-desync=' + action for action in SHARED['portwatchTls'])
     for mode in ['alt9','alt11','exp']:
         blobs = ' '.join(f'--blob={name}:@{base}/files/{file}' for name,file in {
             'flow_quic':'quic_initial_www_google_com.bin','flow_google':'tls_clienthello_www_google_com.bin',
             'flow_sferum':'tls_clienthello_www_sferum_ru.bin','flow_stun':'stun2.bin','flow_discord':'ACTIVE_DISCORD_UDP.bin',
         }.items())
         blobs += ' --blob=flow_4pda:0x' + general_pattern.hex()
+        blobs += ' --blob=flow_max:0x' + portwatch_pattern.hex()
         def tcp(google=False, cloudflare=False):
             if mode == 'alt9' or (mode == 'exp' and google):
                 host = 'www.google.com' if google else 'ozon.ru'
@@ -49,6 +53,8 @@ def main():
         quic = f'--payload=quic_initial --lua-desync=fake:blob=flow_quic:repeats={11 if mode == "alt11" else 6}'
         general_tls = '--payload=tls_client_hello --lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=flow_4pda'
         profiles = [
+            f'--filter-tcp=443 --hostlist-domains={portwatch_names} {exclusions} '
+            f'--payload=tls_client_hello {portwatch_tls}',
             f'--filter-tcp=443 --hostlist-domains={",".join(WEB["names"])} {exclusions} --payload=tls_client_hello '
             f'--lua-desync={WEB["action"]}',
             # Windows checks the Proton account certificate against this Let's Encrypt CRL.

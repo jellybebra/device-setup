@@ -47,6 +47,9 @@ class DomainParity(unittest.TestCase):
 
     def test_google_names_and_suffix_scope(self):
         names = self.desktop('google', 'domain')
+        self.assertIn('accounts.google.com', names)
+        self.assertIn('www.googleapis.com', names)
+        self.assertNotIn('play.googleapis.com', names)
         self.assertTrue(CUDY_SUFFIXES <= set(names))
         expected = [('domain:' if h in CUDY_SUFFIXES else 'full:') + h
                     for h in names]
@@ -68,6 +71,9 @@ class DomainParity(unittest.TestCase):
 
     def test_ai_notion_and_cdn_scope(self):
         names = self.desktop('tunnelDomains', 'domain_suffix')
+        # auth0.openai.com is covered by openai.com. Unrelated tenants are not.
+        self.assertIn('domain:openai.com', self.lan('AI'))
+        self.assertNotIn('domain:auth0.com', self.lan('AI'))
         self.assertTrue(set(self.groups['telegram']) <= set(names))
         # Cudy deliberately limits the OpenAI CDN rule to the observed host.
         expected = [('full:' if h == 'cdn.openaimerge.com' else 'domain:') + h
@@ -75,10 +81,20 @@ class DomainParity(unittest.TestCase):
         self.assertCountEqual(self.lan('AI') + self.lan('Notion'), expected)
 
     def test_exact_services(self):
-        for desktop, lan in [('twitchApi', 'TwitchPlayback'), ('office', 'OfficeSetup'),
-                             ('portwatch', 'PortWatch')]:
+        for desktop, lan in [('twitchApi', 'TwitchPlayback'), ('office', 'OfficeSetup')]:
             with self.subTest(service=desktop):
                 self.assertCountEqual(self.lan(lan), ['full:' + h for h in self.desktop(desktop, 'domain')])
+
+    def test_portwatch_uses_real_dns_and_the_exact_https_rule(self):
+        names = self.groups['portwatch']
+        self.assertEqual(self.router['split.PortWatch'], '_direct')
+        self.assertEqual(self.router['split.PortWatch_fakedns'], '0')
+        self.assertEqual(self.router['PortWatch.domain_list'].splitlines(), ['full:' + h for h in names])
+        routes = [r for r in self.services['zapretWeb'] if '@portwatch' in r.get('domain', [])]
+        self.assertEqual([(r['network'], r['port'], r.get('outbound', r.get('action'))) for r in routes],
+                         [('udp', 443, 'reject'), ('tcp', 443, 'dpi')])
+        self.assertEqual([r for r in self.services['tunnelWeb'] if '@portwatch' in r['domain']],
+                         [{'domain': ['@portwatch'], 'outbound': 'vless'}])
 
     def test_fluxer_signaling_only(self):
         self.assertEqual(self.services['fluxerSignaling'],

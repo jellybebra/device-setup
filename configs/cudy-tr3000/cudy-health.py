@@ -73,13 +73,13 @@ def dns():
         if not any(ip.is_global for ip in resolve(port, 'example.com')):
             raise ValueError(f'no public IPv4 on {port}')
     fake = ipaddress.ip_network('198.18.0.0/16')
-    for name in ('aistudio.google.com', 'portwatch-vi.xyz', 'ecs.office.com', 'gql.twitch.tv'):
+    for name in ('aistudio.google.com', 'ecs.office.com', 'gql.twitch.tv'):
         addresses = resolve(2004, name)
         if not addresses or any(ip not in fake for ip in addresses):
             raise ValueError(f'FakeDNS rule missing for {name}')
-    for name in ('www.instagram.com', 'static.cdninstagram.com'):
+    for name in ('www.instagram.com', 'static.cdninstagram.com', 'portwatch-vi.xyz'):
         if not any(ip.is_global for ip in resolve(2004, name)):
-            raise ValueError(f'Instagram DNS missing for {name}')
+            raise ValueError(f'Direct DNS missing for {name}')
     return 'DoH, VPN DNS, selector and service rules'
 
 
