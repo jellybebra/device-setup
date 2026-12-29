@@ -38,7 +38,9 @@ class SharedRules(unittest.TestCase):
         nft = (ROOT / '34-youtube-cache-sni.nft').read_text()
         self.assertIn('iifname "br-lan" ip daddr @youtube_video_v4 tcp dport 443 counter redirect to :2001', nft)
         for prefix in ('rr4---sn-aj5go5-53', 'rr3---sn-5goeen7y', 'rr4---sn-aj5goc-5j',
-                       'rr3---sn-5go7yner', 'rr4---sn-5go7yner', 'rr3---sn-aj5go5-5p'):
+                       'rr3---sn-5go7yner', 'rr4---sn-5go7yner', 'rr3---sn-aj5go5-5p',
+                       'r1---sn-5goeen7y', 'rr1---sn-5goeen7y', 'r2---sn-aj5goc-5j',
+                       'r3---sn-5go7yner', 'rr5---sn-aj5go5-5p'):
             self.assertIn(f'full:{prefix}.googlevideo.com', sni)
             self.assertIn(f'local=/{prefix}.c.youtube.com/', dns)
         self.assertNotIn('8ph2', dns + sni)
