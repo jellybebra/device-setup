@@ -34,6 +34,12 @@ YOUTUBE_TCP = (
     'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
     'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com',
 )
+YOUTUBE_TLS_GROUPS = (
+    '8ph2xajvh-3ggl',
+    '8ph2xajvh-3ggs',
+    '8ph2xajvh-8vbl',
+    'ug5onuxaxjvh-n8v6',
+)
 # END V2DPI caches
 YOUTUBE_TAG = 'youtube-regional-tls'
 
@@ -130,11 +136,19 @@ def youtube_tls(config):
     require('finalmask' not in stream, 'Unexpected direct mask')
     stream['finalmask'] = {'tcp': [{'type': 'fragment', 'settings': {
         'packets': 'tlshello', 'lengths': [20, 32], 'delay': 0}}]}
+    exact = ['full:' + name for name in YOUTUBE_TCP]
+    groups = r'regexp:^rr[0-9]{1,2}---sn-(' + '|'.join(YOUTUBE_TLS_GROUPS) + r')\.googlevideo\.com$'
     rule = {'ruleTag': YOUTUBE_TAG, 'outboundTag': YOUTUBE_TAG, 'network': 'tcp',
-            'port': '443', 'domains': ['full:' + name for name in YOUTUBE_TCP]}
+            'port': '443', 'domains': exact + [groups]}
     existing = [o for o in outputs if o['tag'] == YOUTUBE_TAG]
     bindings = [r for r in rules if r.get('outboundTag') == YOUTUBE_TAG or r.get('ruleTag') == YOUTUBE_TAG]
     if existing or bindings:
+        # Only upgrade the known four-name rule. The installer checks a private
+        # copy here and regenerates the actual ACL on a cold launch.
+        previous = dict(rule, domains=exact)
+        if existing == [target] and bindings == [previous] and rules[-2] == previous:
+            rules[-2] = rule
+            return True
         require(existing == [target] and bindings == [rule] and rules[-2] == rule,
                 'Conflicting YouTube TLS route')
         return False

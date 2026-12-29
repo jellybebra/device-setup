@@ -8,4 +8,6 @@ chain youtube_cache_sni_lan {
         188.128.79.12-188.128.79.19,
         178.176.151.76-178.176.151.83
     } tcp dport 443 counter redirect to :2001
+    # DNS also learns other cache pools. Xray checks SNI before selecting TLS fragmentation.
+    iifname "br-lan" ip daddr @youtube_video_v4 tcp dport 443 counter redirect to :2001
 }

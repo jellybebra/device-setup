@@ -35,7 +35,21 @@ class SharedRules(unittest.TestCase):
             for i in (*range(1, 33), '01', '02', '100', '203', '10x'):
                 host = f'rr{i}---sn-{group}.googlevideo.com'
                 self.assertEqual(any(re.fullmatch(r, host) for r in patterns), host not in allowed, host)
-        self.assertIn('iifname "br-lan"', (ROOT / '34-youtube-cache-sni.nft').read_text())
+        nft = (ROOT / '34-youtube-cache-sni.nft').read_text()
+        self.assertIn('iifname "br-lan" ip daddr @youtube_video_v4 tcp dport 443 counter redirect to :2001', nft)
+        for prefix in ('rr4---sn-aj5go5-53', 'rr3---sn-5goeen7y', 'rr4---sn-aj5goc-5j',
+                       'rr3---sn-5go7yner', 'rr4---sn-5go7yner', 'rr3---sn-aj5go5-5p'):
+            self.assertIn(f'full:{prefix}.googlevideo.com', sni)
+            self.assertIn(f'local=/{prefix}.c.youtube.com/', dns)
+        self.assertNotIn('8ph2', dns + sni)
+
+    @unittest.skipUnless((REPO / 'profiles/dns.json').exists(), 'requires adjacent V2DPI')
+    def test_tls_groups_must_be_literals_and_must_not_overlap_denied_groups(self):
+        for groups in [[], ['.*'], ['name', 'name'], ['hxb54vo-3gg6']]:
+            dns = json.loads((REPO / 'profiles/dns.json').read_text())
+            dns['youtubeTls']['groups'] = groups
+            with self.assertRaisesRegex(ValueError, 'TLS groups'):
+                sync.youtube_files(ROOT, dns)
 
     def test_re2_exceptions_keep_neighbors_even_with_multiple_digits(self):
         numbers = ['1', '11', '13', '203', '301']

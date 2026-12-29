@@ -47,20 +47,31 @@ class MetaDNS(unittest.TestCase):
                      for line in CONFIG.read_text().splitlines()
                      if line.startswith(('local=/', 'server=/rr', 'server=127.'))]
             with resolver(*flags) as selector:
+                blocked = ('rr5---sn-u14g55-5m', 'r1---sn-aj5go5-5i', 'rr4---sn-aj5go5-53',
+                           'rr3---sn-5goeen7y', 'rr4---sn-aj5goc-5j',
+                           'rr3---sn-5go7yner', 'rr4---sn-5go7yner', 'rr3---sn-aj5go5-5p')
                 for prefix in ('rr1---sn-hxb54vo-3gg6', 'rr2---sn-hxb54vo-3gg6',
                                'rr2---sn-gvnuxaxjvh-3gg6', 'rr4---sn-gvnuxaxjvh-3ggl',
                                'rr4---sn-8ph2xajvh-8vbl', 'rr1---sn-8ph2xajvh-3ggs',
-                               'rr1---sn-8ph2xajvh-3ggl', 'redirector', 'rr3---sn-hxb54vo-3gg6',
-                               'rr5---sn-u14g55-5m', 'r1---sn-aj5go5-5i'):
+                               'rr1---sn-8ph2xajvh-3ggl', 'rr3---sn-8ph2xajvh-3ggl',
+                               'rr1---sn-ug5onuxaxjvh-n8v6', 'redirector', 'rr3---sn-hxb54vo-3gg6',
+                               'rr1---sn-aj5go5-53', 'rr5---sn-5go7yner',
+                               'rr1---sn-aj5goc-5j', 'rr1---sn-5goeen7y', *blocked):
                     with self.subTest(prefix=prefix):
                         answer = subprocess.check_output(
                             [DIG, '@127.0.0.1', '-p', selector, prefix + '.googlevideo.com.',
                              'A', '+noall', '+comments', '+answer', '+time=1', '+tries=1'],
                             text=True, timeout=3)
-                        if prefix in ('rr3---sn-hxb54vo-3gg6', 'rr5---sn-u14g55-5m', 'r1---sn-aj5go5-5i'):
+                        if prefix in blocked or prefix == 'rr3---sn-hxb54vo-3gg6':
                             self.assertIn('status: NXDOMAIN', answer)
                         else:
                             self.assertIn('192.0.2.1', answer)
+                for prefix in blocked:
+                    with self.subTest(probe=prefix):
+                        probe = subprocess.check_output(
+                            [DIG, '@127.0.0.1', '-p', selector, prefix + '.c.youtube.com.',
+                             'A', '+noall', '+comments', '+time=1', '+tries=1'], text=True, timeout=3)
+                        self.assertIn('status: NXDOMAIN', probe)
 
     def test_static_only_on_ordinary_dns(self):
         routes = [line for line in CONFIG.read_text().splitlines() if line.startswith('server=')]

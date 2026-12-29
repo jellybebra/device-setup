@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -57,12 +58,34 @@ class LiveRoutes(unittest.TestCase):
             {'type': 'fragment', 'settings': {'packets': 'tlshello', 'lengths': [20, 32], 'delay': 0}}])
         rules = self.config['routing']['rules']
         self.assertEqual(rules[:-2] + rules[-1:], original['routing']['rules'])
+        pattern = (r'^rr[0-9]{1,2}---sn-(8ph2xajvh-3ggl|8ph2xajvh-3ggs|'
+                   r'8ph2xajvh-8vbl|ug5onuxaxjvh-n8v6)\.googlevideo\.com$')
         self.assertEqual(rules[-2], {'ruleTag': live.YOUTUBE_TAG, 'outboundTag': target['tag'],
                                      'port': '443', 'network': 'tcp',
-                                     'domains': ['full:' + h for h in live.YOUTUBE_TCP]})
+                                     'domains': ['full:' + h for h in live.YOUTUBE_TCP] + ['regexp:' + pattern]})
+        for host in ('rr3---sn-8ph2xajvh-3ggl.googlevideo.com',
+                     'rr1---sn-ug5onuxaxjvh-n8v6.googlevideo.com',
+                     'rr2---sn-8ph2xajvh-3ggs.googlevideo.com',
+                     'rr4---sn-8ph2xajvh-8vbl.googlevideo.com'):
+            self.assertRegex(host, pattern)
+            self.assertRegex(host.replace('rr', 'rr1'), pattern)
+            for other in (host + '.example.org', 'sub.' + host, host[1:], host.replace('rr', 'rr99'),
+                          host.replace('.googlevideo.', '.c.youtube.'), 'rr4---sn-aj5go5-53.googlevideo.com'):
+                self.assertIsNone(re.search(pattern, other), other)
         candidate, _, _ = live.plan(self.config, self.state, self.desired)
         self.assertFalse(live.youtube_tls(candidate))
         self.assertEqual(candidate['routing']['rules'][-2], rules[-2])
+
+    def test_upgrade_exact_cache_rule_only_if_the_original_matches(self):
+        self.config['outbounds'].append({'protocol': 'freedom', 'tag': 'direct'})
+        live.youtube_tls(self.config)
+        original = copy.deepcopy(self.config)
+        self.config['routing']['rules'][-2]['domains'].pop()
+        self.assertTrue(live.youtube_tls(self.config))
+        self.assertEqual(self.config, original)
+        self.config['routing']['rules'][-2]['domains'][-1] = 'full:example.org'
+        with self.assertRaisesRegex(ValueError, 'Conflicting'):
+            live.youtube_tls(self.config)
 
     def test_youtube_never_replaces_a_non_direct_exit_or_an_unrelated_rule(self):
         for direct in [{'protocol': 'vless', 'tag': 'direct'},

@@ -69,10 +69,14 @@ def except_numbers(numbers):
 
 
 def youtube_files(root, dns):
-    """Compile both DNS and cached-IP decisions from the same three lists."""
+    """Compile DNS, SNI exclusions and TLS transport from the same profile."""
     blocked = dns['youtubeCaches']['domain']
     allowed = dns['youtubeRegionalTcp']['domain']
     groups = dns['youtubeGroups']['groups']
+    tls = dns['youtubeTls']['groups']
+    if (dns['youtubeTls'] != dict(groups=tls) or not tls or len(set(tls)) != len(tls)
+            or set(tls) & set(groups) or not all(re.fullmatch(r'[a-z0-9-]+', g) for g in tls)):
+        raise ValueError('Conflicting or invalid YouTube TLS groups')
     if (dns['youtubeCaches'] != dict(action='predefined', rcode='NXDOMAIN', domain=blocked) or
             dns['youtubeRegionalTcp'] != dict(action='route', server='direct-doh', domain=allowed) or
             dns['youtubeGroups'] != dict(action='predefined', rcode='NXDOMAIN', groups=groups)):
@@ -117,10 +121,11 @@ def youtube_files(root, dns):
             raise ValueError(f'Invalid generated section in {name}')
         return data.split(start)[0] + start + text + '\n' + end + data.split(end)[1]
 
+    transport = constant('YOUTUBE_TCP', allowed, '') + '\n' + constant('YOUTUBE_TLS_GROUPS', tls, '')
     return {'dns-select.conf': update('dns-select.conf', '\n'.join(routes)),
             'youtube-cache-sni.sh': update('youtube-cache-sni.sh', sni),
             'youtube_dns.py': update('youtube_dns.py', checks),
-            'live_routes.py': update('live_routes.py', constant('YOUTUBE_TCP', allowed, ''))}
+            'live_routes.py': update('live_routes.py', transport)}
 
 
 def compile_rules(repo, root=ROOT):
