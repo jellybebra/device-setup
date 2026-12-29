@@ -12,7 +12,7 @@ uci set passwall2.YouTubeCacheSNI.network='tcp'
 uci set passwall2.YouTubeCacheSNI.port='443'
 # BEGIN V2DPI caches
 uci set passwall2.YouTubeCacheSNI.domain_list='regexp:^rr([^12.][^.]*|1[^.]+|2[^.]+)?---sn-gvnuxaxjvh-3gg6\.googlevideo\.com$
-regexp:^rr[^.]*---sn-gvnuxaxjvh-3ggz\.googlevideo\.com$
+regexp:^rr([^5.][^.]*|5[^.]+)?---sn-gvnuxaxjvh-3ggz\.googlevideo\.com$
 regexp:^rr([^12.][^.]*|1[^.]+|2[^.]+)?---sn-hxb54vo-3gg6\.googlevideo\.com$
 full:rr4---sn-5goeen7y.googlevideo.com
 full:rr5---sn-u14g55-5m.googlevideo.com

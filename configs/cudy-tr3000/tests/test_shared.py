@@ -26,6 +26,7 @@ class SharedRules(unittest.TestCase):
             'rr2---sn-hxb54vo-3gg6.googlevideo.com',
             'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
             'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com',
+            'rr5---sn-gvnuxaxjvh-3ggz.googlevideo.com',
         })
         sni = (ROOT / 'youtube-cache-sni.sh').read_text()
         patterns = re.findall(r"regexp:([^'\n]+)", sni)

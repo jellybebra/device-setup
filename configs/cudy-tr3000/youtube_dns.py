@@ -16,9 +16,11 @@ REGIONAL = (
     'rr2---sn-hxb54vo-3gg6.googlevideo.com.',
     'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
     'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+    'rr5---sn-gvnuxaxjvh-3ggz.googlevideo.com.',
 )
 REGIONAL_BLOCKED = (
     'rr3---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+    'rr1---sn-gvnuxaxjvh-3ggz.googlevideo.com.',
     'rr3---sn-hxb54vo-3gg6.googlevideo.com.',
 )
 # END V2DPI caches

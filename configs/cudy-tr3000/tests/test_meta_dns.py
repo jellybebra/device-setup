@@ -52,11 +52,14 @@ class MetaDNS(unittest.TestCase):
                            'rr3---sn-5go7yner', 'rr4---sn-5go7yner', 'rr3---sn-aj5go5-5p',
                            'r1---sn-5goeen7y', 'rr1---sn-5goeen7y', 'r2---sn-aj5goc-5j',
                            'r3---sn-5go7yner', 'rr5---sn-aj5go5-5p')
+                denied_neighbors = ('rr3---sn-hxb54vo-3gg6', 'rr4---sn-gvnuxaxjvh-3ggz',
+                                    'rr6---sn-gvnuxaxjvh-3ggz')
                 for prefix in ('rr1---sn-hxb54vo-3gg6', 'rr2---sn-hxb54vo-3gg6',
+                               'rr5---sn-gvnuxaxjvh-3ggz',
                                'rr2---sn-gvnuxaxjvh-3gg6', 'rr4---sn-gvnuxaxjvh-3ggl',
                                'rr4---sn-8ph2xajvh-8vbl', 'rr1---sn-8ph2xajvh-3ggs',
                                'rr1---sn-8ph2xajvh-3ggl', 'rr3---sn-8ph2xajvh-3ggl',
-                               'rr1---sn-ug5onuxaxjvh-n8v6', 'redirector', 'rr3---sn-hxb54vo-3gg6',
+                               'rr1---sn-ug5onuxaxjvh-n8v6', 'redirector', *denied_neighbors,
                                'rr1---sn-aj5go5-53', 'rr5---sn-5go7yner',
                                'rr1---sn-aj5goc-5j', 'rr5---sn-5goeen7y', *blocked):
                     with self.subTest(prefix=prefix):
@@ -64,7 +67,7 @@ class MetaDNS(unittest.TestCase):
                             [DIG, '@127.0.0.1', '-p', selector, prefix + '.googlevideo.com.',
                              'A', '+noall', '+comments', '+answer', '+time=1', '+tries=1'],
                             text=True, timeout=3)
-                        if prefix in blocked or prefix == 'rr3---sn-hxb54vo-3gg6':
+                        if prefix in blocked or prefix in denied_neighbors:
                             self.assertIn('status: NXDOMAIN', answer)
                         else:
                             self.assertIn('192.0.2.1', answer)

@@ -57,12 +57,13 @@ class YouTubeDnsTests(unittest.TestCase):
         line, = [v for v in config if v.startswith('server=/rr1---sn-')]
         self.assertEqual({name + '.' for name in line.split('/')[1:-1]}, set(dns.REGIONAL))
         self.elements = ['1.1.1.1']
-        expected = ('1.0.0.1', '8.8.8.8', '9.9.9.9', '8.8.4.4')
+        expected = ('1.0.0.1', '8.8.8.8', '9.9.9.9', '8.8.4.4', '9.9.9.10')
         for name, ip in zip(dns.REGIONAL, expected, strict=True):
             self.answers[name] = f'{name} 90 IN A {ip}'
         self.assertEqual(set(dns.REGIONAL_BLOCKED), {
             'rr3---sn-hxb54vo-3gg6.googlevideo.com.',
             'rr3---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
+            'rr1---sn-gvnuxaxjvh-3ggz.googlevideo.com.',
         })
         self.blocked.update(dns.REGIONAL_BLOCKED)
         self.assertFalse(dns.check(regional=True))

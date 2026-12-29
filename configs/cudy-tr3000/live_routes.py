@@ -33,6 +33,7 @@ YOUTUBE_TCP = (
     'rr2---sn-hxb54vo-3gg6.googlevideo.com',
     'rr1---sn-gvnuxaxjvh-3gg6.googlevideo.com',
     'rr2---sn-gvnuxaxjvh-3gg6.googlevideo.com',
+    'rr5---sn-gvnuxaxjvh-3ggz.googlevideo.com',
 )
 YOUTUBE_TLS_GROUPS = (
     '8ph2xajvh-3ggl',
