@@ -52,9 +52,9 @@ def install(config_dir, install_dir, node):
     if major < 18:
         raise RuntimeError("Node.js 18+ is required")
     subprocess.run([node, "--check", str(SOURCE / "server.mjs")], check=True)
-    blocks = re.findall(r"<!-- antigravity-macos:start -->\s*(.*?)\s*<!-- antigravity-macos:end -->", (ROOT / "AGENTS.md").read_text(), re.S)
+    blocks = re.findall(r"<!-- antigravity-macos:start -->\s*(.*?)\s*<!-- antigravity-macos:end -->", (ROOT / "ANTIGRAVITY.md").read_text(), re.S)
     if len(blocks) != 1:
-        raise RuntimeError("Expected one Antigravity macOS instruction block in AGENTS.md")
+        raise RuntimeError("Expected one Antigravity macOS instruction block in ANTIGRAVITY.md")
     source = (SOURCE / "server.mjs").read_bytes()
     runtime = install_dir / ("host-command-" + hashlib.sha256(source).hexdigest()[:12])
     runtime.mkdir(parents=True, exist_ok=True)

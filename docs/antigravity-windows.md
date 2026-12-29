@@ -14,7 +14,7 @@
 
 Установщик копирует код в отдельную папку `%LOCALAPPDATA%\AntigravityMCP\host-command-<hash>`, добавляет запись `host-command` в `%USERPROFILE%\.gemini\config\mcp_config.json` и сохраняет резервные копии изменённых файлов конфигурации. Остальные подключения MCP сохраняются. Повторный запуск с тем же кодом использует ту же папку.
 
-Блок «Antigravity на Windows» из корневого `AGENTS.md` становится правилом `always_on` в `%USERPROFILE%\.gemini\config\rules\windows-local-server.md`. При обновлении заменяется ранее установленное правило с тем же именем. Источником текста инструкции служит `AGENTS.md`.
+Блок «Antigravity на Windows» из корневого `ANTIGRAVITY.md` становится правилом `always_on` в `%USERPROFILE%\.gemini\config\rules\windows-local-server.md`. При обновлении заменяется ранее установленное правило с тем же именем. Источником текста инструкции служит `ANTIGRAVITY.md`.
 
 В Antigravity открой **Customizations → Installed → MCP Servers → host-command → Restart**. После обновления сервер показывает два включённых инструмента, `run_command` и `open_app`. Установка сама запускает проверку команд через MCP. Для повторной проверки выполни
 

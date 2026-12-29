@@ -64,10 +64,10 @@ if ($Mode -eq 'Install') {
     & $PythonExecutable -c 'import sys; assert sys.version_info >= (3, 8), "Python 3.8+ is required"'
     if ($LASTEXITCODE -ne 0) { throw 'Python 3.8+ is required.' }
 
-    $agents = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'AGENTS.md'))
+    $agents = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ANTIGRAVITY.md'))
     $pattern = '(?s)<!-- antigravity-windows:start -->\s*(.*?)\s*<!-- antigravity-windows:end -->'
     $sections = [regex]::Matches($agents, $pattern)
-    if ($sections.Count -ne 1) { throw 'Expected one Antigravity instruction block in AGENTS.md.' }
+    if ($sections.Count -ne 1) { throw 'Expected one Antigravity instruction block in ANTIGRAVITY.md.' }
     $rule = (@('---', 'trigger: always_on', 'description: "Windows commands through host-command MCP"', '---', '') -join $newline) + $newline
     $rule += $sections[0].Groups[1].Value.Trim() + $newline
 

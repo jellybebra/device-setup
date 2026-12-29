@@ -6,7 +6,7 @@
 python3 setup-antigravity-mcp.py --mode install
 ```
 
-Установщик копирует сервер в `~/Library/Application Support/AntigravityMCP/host-command-<hash>`, добавляет `host-command` в `~/.gemini/config/mcp_config.json` и правило `always_on` из блока macOS в `AGENTS.md`. Остальные MCP сохраняются; изменённые настройки получают резервные копии `.bak`. Повторная установка того же кода использует прежнюю папку. Для Node.js вне PATH укажи `--node /absolute/path/to/node`.
+Установщик копирует сервер в `~/Library/Application Support/AntigravityMCP/host-command-<hash>`, добавляет `host-command` в `~/.gemini/config/mcp_config.json` и правило `always_on` из блока macOS в `ANTIGRAVITY.md`. Остальные MCP сохраняются; изменённые настройки получают резервные копии `.bak`. Повторная установка того же кода использует прежнюю папку. Для Node.js вне PATH укажи `--node /absolute/path/to/node`.
 
 В Antigravity открой **Customizations → Installed → MCP Servers → host-command** и при необходимости нажми **Restart**. Если новый сервер не появился, полностью перезапусти Antigravity: обновления страницы может быть недостаточно. Сервер предоставляет один инструмент `run_command`. Windows-инструмент `open_app` на macOS не публикуется: приложения открываются через `open -a`.
 
