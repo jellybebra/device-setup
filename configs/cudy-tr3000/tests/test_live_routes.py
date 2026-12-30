@@ -103,6 +103,20 @@ class LiveRoutes(unittest.TestCase):
         with self.assertRaises(ValueError):
             live.youtube_tls(self.config)
 
+    def test_bodycam_only_bypasses_the_default_udp_interception(self):
+        import install_live_routes as installer
+        source = ('FWMARK="0x50535732"\nshunt_rules\n' + '\t' * 5 +
+                  installer.UDP_DEFAULT + '"\n')
+        updated = installer.patch_firewall(source)
+        self.assertEqual(installer.patch_firewall(updated), updated)
+        self.assertLess(updated.index('shunt_rules'), updated.index(installer.P2P))
+        self.assertLess(updated.index(installer.P2P), updated.index(installer.UDP_DEFAULT))
+        self.assertIn('iifname "br-lan" udp sport 7777-7785 udp dport 1024-65535', updated)
+        self.assertIn('ct mark != 0x50535732 meta mark != 0x50535732', updated)
+        self.assertIn('[ "$sid" = acl_default ]', updated)
+        with self.assertRaises(ValueError):
+            installer.patch_firewall(source * 2)
+
     def test_existing_installation_preflights_new_outbound_without_touching_running_config(self):
         import install_live_routes as installer
         self.config['outbounds'].append({'protocol': 'freedom', 'tag': 'direct'})

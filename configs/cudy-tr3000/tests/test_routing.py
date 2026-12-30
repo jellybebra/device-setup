@@ -56,6 +56,16 @@ def render(root):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_epic_api_https_skips_the_general_cloudflare_strategy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
+                           check=True, capture_output=True)
+            for mode in ('alt9', 'alt11', 'exp'):
+                config = (Path(tmp) / f'config.{mode}').read_text()
+                rule, = [line for line in config.splitlines() if 'epicgames.dev' in line]
+                self.assertEqual(rule, '--filter-tcp=443 --hostlist-domains=^api.epicgames.dev --new')
+                self.assertLess(config.index(rule), config.index('/ipset/cloudflare.txt'))
+
     def test_portwatch_https_precedes_cdn_rules_and_uses_the_tested_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],

@@ -61,6 +61,8 @@ def main():
             for name, ip in youtube['pins'].items()
         ]
         profiles = [
+            # Leave the EOS handshake intact before matching Cloudflare by IP.
+            f'--filter-tcp=443 --hostlist-domains=^{SHARED["epicApi"]}',
             *video_rules,
             f'--filter-tcp=443 --hostlist-domains=^{youtube["regional"]} {exclusions} '
             '--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld',

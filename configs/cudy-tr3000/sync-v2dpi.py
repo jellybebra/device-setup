@@ -252,8 +252,12 @@ def compile_rules(repo, root=ROOT):
     if revision <= 0:
         raise ValueError('Invalid V2DPI revision')
     dns_rules = json.loads((profiles / 'dns.json').read_text())
+    epic = services['epicApi']
+    if epic != dict(domain='api.epicgames.dev', network='tcp', port=443, outbound='direct'):
+        raise ValueError('Review the Epic HTTPS exception')
     data = {
         'revision': revision,
+        'epicApi': epic['domain'],
         'youtubeTcp': youtube_tcp(profiles, sections, dns_rules),
         'quic': list(render(quic)),
         'google': hosts('youtube') + hosts('youtubeKids') + hosts('youtubeEmbed'),

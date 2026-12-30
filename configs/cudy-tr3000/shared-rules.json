@@ -1,5 +1,6 @@
 {
-  "revision": 48,
+  "revision": 49,
+  "epicApi": "api.epicgames.dev",
   "youtubeTcp": {
     "pins": {
       "r4---sn-aj5goc-5j.googlevideo.com": "173.194.164.212",

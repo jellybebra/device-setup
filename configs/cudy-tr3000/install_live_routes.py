@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -B
-"""Install or refresh the two PassWall2 launch hooks on a Cudy router."""
+"""Install or refresh PassWall2 launch and firewall hooks on a Cudy router."""
 import argparse
 import fcntl
 import json
@@ -13,6 +13,13 @@ import live_routes as live
 
 APP = Path('/usr/share/passwall2/app.sh')
 INIT = Path('/etc/init.d/passwall2')
+NFT = APP.with_name('nftables.sh')
+# Match the default LAN ACL after explicit destinations have set their mark.
+# Keep already proxied sessions on the original socket until they expire.
+P2P = ('iifname "br-lan" udp sport 7777-7785 udp dport 1024-65535 '
+       'ct mark != 0x50535732 meta mark != 0x50535732 counter return comment "Bodycam P2P"')
+UDP_DEFAULT = ('nft "add rule $NFTABLE_NAME PSW2_MANGLE ip protocol udp ${_ipt_source} '
+               '$(factor $udp_redir_ports "udp dport") counter jump PSW2_RULE')
 TOOL = Path('/opt/xray/cudy-routes')
 PREPARE = '''
 	if [ "$flag" = acl_default ] && [ -x /opt/xray/cudy-routes ]; then
@@ -42,6 +49,17 @@ def insert(source, marker, hook):
         return source
     live.require(source.count(marker) == 1, 'Unknown PassWall2 layout, no changes made')
     return source.replace(marker, hook + marker)
+
+
+def patch_firewall(source):
+    live.require('FWMARK="0x50535732"' in source, 'Unexpected PassWall2 mark')
+    indent = '\n' + '\t' * 5
+    hook = indent + ('[ "$sid" = acl_default ] && [ "$node" = split ] && '
+                     '[ "$(uci -q get passwall2.split.default_node)" = _direct ] && '
+                     'nft \'add rule inet passwall2 PSW2_MANGLE ' + P2P + "\'")
+    patched = insert(source, indent + UDP_DEFAULT, hook)
+    live.run('sh', '-n', data=patched)
+    return patched
 
 
 def patch(app, init):
@@ -109,8 +127,9 @@ def main():
     with open('/var/lock/passwall2.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         files, cold = check()
+        files[NFT] = patch_firewall(NFT.read_text())
         updates = {p: text for p, text in files.items() if not p.exists() or p.read_text() != text}
-        cold = cold or APP in updates
+        cold = cold or APP in updates or NFT in updates
         if cold:
             print('PassWall2 restart required for the new routing configuration')
         print('Preflight passed. Changes:', ', '.join(map(str, updates)) or 'none', flush=True)
