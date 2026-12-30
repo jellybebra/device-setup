@@ -38,13 +38,17 @@ class SharedRules(unittest.TestCase):
                 self.assertEqual(any(re.fullmatch(r, host) for r in patterns), host not in allowed, host)
         nft = (ROOT / '34-youtube-cache-sni.nft').read_text()
         self.assertIn('iifname "br-lan" ip daddr @youtube_video_v4 tcp dport 443 counter redirect to :2001', nft)
-        for prefix in ('rr4---sn-aj5go5-53', 'rr3---sn-5goeen7y', 'rr4---sn-aj5goc-5j',
+        for prefix in ('r4---sn-aj5go5-53', 'rr3---sn-5goeen7y', 'rr4---sn-aj5goc-5j',
                        'rr3---sn-5go7yner', 'rr4---sn-5go7yner', 'rr3---sn-aj5go5-5p',
                        'r1---sn-5goeen7y', 'rr1---sn-5goeen7y', 'r2---sn-aj5goc-5j',
                        'r3---sn-5go7yner', 'rr5---sn-aj5go5-5p'):
             self.assertIn(f'full:{prefix}.googlevideo.com', sni)
             self.assertIn(f'local=/{prefix}.c.youtube.com/', dns)
         self.assertNotIn('8ph2', dns + sni)
+        self.assertNotIn('full:rr4---sn-aj5go5-53.googlevideo.com', sni)
+        self.assertIn('full:rr4---sn-aj5go5-53.c.youtube.com', sni)
+        self.assertIn('local=/rr4---sn-aj5go5-53.c.youtube.com/', dns)
+        self.assertNotIn('local=/rr4---sn-aj5go5-53.googlevideo.com/', dns)
 
     @unittest.skipUnless((REPO / 'profiles/dns.json').exists(), 'requires adjacent V2DPI')
     def test_tls_groups_must_be_literals_and_must_not_overlap_denied_groups(self):
@@ -69,6 +73,28 @@ class SharedRules(unittest.TestCase):
         self.assertIn('r1---sn-aj5go5-5i.googlevideo.com', blocked)
         self.assertNotIn('gvnuxaxjvh-3ggl', dns + sni)
 
+    @unittest.skipUnless((REPO / 'profiles/dns.json').exists(), 'requires adjacent V2DPI')
+    def test_cache_window_rejects_broader_matches_and_unknown_options(self):
+        profiles = REPO / 'profiles'
+        flags = json.loads((profiles / 'zapret.json').read_text())
+        dns = json.loads((profiles / 'dns.json').read_text())
+        for old, new in [('--ipset-ip=173.194.164.209/32', '--ipset-ip=173.194.164.0/24'),
+                         ('--ipset-ip=173.194.151.68/32', '--ipset-ip=127.0.0.1/32'),
+                         ('--ipset-ip=173.194.151.68/32', '--ipset-ip=8.8.8.8/32'),
+                         ('--dpi-desync-split-pos=1,midsld', '--ip-id=zero')]:
+            sections = [[]]
+            for f in flags:
+                if f == '--new':
+                    sections.append([])
+                else:
+                    sections[-1].append(new if f == old else f)
+            with self.assertRaises(ValueError):
+                sync.youtube_tcp(profiles, sections, dns)
+        for override in [[], ['rr2---sn-aj5go5-5p.googlevideo.com', 'rr4---sn-aj5go5-53.googlevideo.com']]:
+            dns['youtubeBackupTcp']['domain'] = override
+            with self.assertRaises(ValueError):
+                sync.youtube_files(ROOT, dns)
+
     def test_domain_validation(self):
         for text in ['x.example\n--new', 'test;echo', '*.example', 'example.com,other']:
             with self.assertRaises(ValueError):
@@ -92,7 +118,8 @@ class SharedRules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             for name in ('profiles/revision','profiles/domains.json','profiles/dns.json','profiles/zapret.json','profiles/services.json',
-                         'profiles/lists/vercel-ipv4.txt','resources/cloudfront-ipv4.txt',
+                         'profiles/lists/vercel-ipv4.txt', 'profiles/lists/youtube-multidisorder.txt',
+                         'resources/cloudfront-ipv4.txt',
                          'resources/cloudflare-ipv4.txt'):
                 (repo / name).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(REPO / name, repo / name)

@@ -70,6 +70,48 @@ class RoutingTests(unittest.TestCase):
                 self.assertIn('--blob=flow_max:0x' + (ROOT / 'tls_clienthello_max_ru.bin').read_bytes().hex(), config)
                 self.assertLess(config.index(rule), config.index('/ipset/cloudflare.txt'))
 
+    def test_youtube_window_is_scoped_to_seven_addresses_and_nine_names(self):
+        names = {
+            'r4---sn-aj5goc-5j.googlevideo.com': '173.194.164.212',
+            'rr4---sn-4g5lzns7.googlevideo.com': '173.194.18.73',
+            'r3---sn-aj5go5-5i.googlevideo.com': '173.194.160.163',
+            'rr2---sn-aj5go5-5i.googlevideo.com': '173.194.160.162',
+            'r1---sn-aj5goc-5j.googlevideo.com': '173.194.164.209',
+            'rr2---sn-u14g55-cj.googlevideo.com': '74.125.99.18',
+            'rr1---sn-aj5goc-5j.googlevideo.com': '173.194.164.209',
+            'rr4---sn-aj5go5-53.googlevideo.com': '173.194.151.68',
+            'rr8---sn-gvnuxaxjvh-3ggl.googlevideo.com': None,
+        }
+        nft = (ROOT / '33-youtube-video.nft').read_text()
+        addresses = dict.fromkeys(ip for ip in names.values() if ip)
+        self.assertEqual(len(addresses), 7)
+        self.assertNotIn("flags constant", nft)  # fw4 reuses the table on reload.
+        self.assertIn('elements = { ' + ', '.join(addresses) + ' }', nft)
+        sni = (ROOT / '34-youtube-cache-sni.nft').read_text()
+        for address_set in ('youtube_video_v4', 'youtube_tcp_pins_v4'):
+            self.assertIn(f'iifname "br-lan" ip daddr @{address_set} tcp dport 443 counter redirect to :2001', sni)
+            self.assertIn(f'ip daddr @{address_set} udp dport 443 counter reject', nft)
+            self.assertIn(f'ip daddr @{address_set} tcp flags & (syn | ack) == syn ct label set ct label | 100', nft)
+        self.assertIn('ct label 100 counter queue flags bypass to 325', nft)
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
+                           check=True, capture_output=True)
+            for mode in ('alt9', 'alt11', 'exp'):
+                config = (Path(tmp) / f'config.{mode}').read_text()
+                rules = [r for r in config.splitlines() if 'multidisorder' in r]
+                self.assertEqual(len(rules), len(names))
+                for host, ip in names.items():
+                    rule, = [r for r in rules if f'--hostlist-domains=^{host} ' in r]
+                    self.assertIn('--filter-tcp=443 ', rule)
+                    self.assertIn('--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld ', rule)
+                    self.assertIn('--ipset-exclude=/opt/zapret2/ipset/vpn-endpoints.txt', rule)
+                    self.assertNotIn('ip_id', rule)
+                    if ip:
+                        self.assertIn(f'--ipset-ip={ip}/32 ', rule)
+                    else:
+                        self.assertNotIn('--ipset-ip=', rule)
+                    self.assertLess(config.index(rule), config.index('/ipset/google.txt'))
+
     def test_x_video_uses_multisplit_before_generic_cdn_rules(self):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],

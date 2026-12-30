@@ -83,6 +83,10 @@ class LiveRoutes(unittest.TestCase):
         self.config['routing']['rules'][-2]['domains'].pop()
         self.assertTrue(live.youtube_tls(self.config))
         self.assertEqual(self.config, original)
+        # On the installed LAN profile the TLS regex follows four exact hosts.
+        self.config['routing']['rules'][-2]['domains'].pop(-2)
+        self.assertTrue(live.youtube_tls(self.config))
+        self.assertEqual(self.config, original)
         self.config['routing']['rules'][-2]['domains'][-1] = 'full:example.org'
         with self.assertRaisesRegex(ValueError, 'Conflicting'):
             live.youtube_tls(self.config)

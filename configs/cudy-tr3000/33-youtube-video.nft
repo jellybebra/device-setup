@@ -7,7 +7,15 @@ set youtube_video_v4 {
     size 8192
 }
 
+# Only these backup IPs have tested window rules in the desktop profile.
+# Clients can reconnect after their DNS entry expires on the router.
+set youtube_tcp_pins_v4 {
+    type ipv4_addr
+    elements = { 173.194.164.212, 173.194.18.73, 173.194.160.163, 173.194.160.162, 173.194.164.209, 74.125.99.18, 173.194.151.68 }
+}
+
 chain youtube_video_quic {
+    ip daddr @youtube_tcp_pins_v4 udp dport 443 counter reject with icmp type port-unreachable
     ip daddr @youtube_video_v4 udp dport 443 counter reject with icmp type port-unreachable
 }
 
@@ -24,6 +32,7 @@ chain youtube_video_input {
 chain youtube_window_out {
     type filter hook postrouting priority srcnat - 3; policy accept;
     meta mark & 0x40000000 != 0 return
+    ct direction original tcp dport 443 ip daddr @youtube_tcp_pins_v4 tcp flags & (syn | ack) == syn ct label set ct label | 100
     ct direction original tcp dport 443 ip daddr @youtube_video_v4 tcp flags & (syn | ack) == syn ct label set ct label | 100
     ct direction original tcp dport 443 ct label 100 counter queue flags bypass to 325
 }

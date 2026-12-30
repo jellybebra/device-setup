@@ -23,6 +23,9 @@ REGIONAL_BLOCKED = (
     'rr1---sn-gvnuxaxjvh-3ggz.googlevideo.com.',
     'rr3---sn-hxb54vo-3gg6.googlevideo.com.',
 )
+BACKUP = (
+    'rr4---sn-aj5go5-53.googlevideo.com.',
+)
 # END V2DPI caches
 SET = ('inet', 'fw4', 'youtube_video_v4')
 
@@ -40,7 +43,7 @@ def query(name, expected):
 
 
 def allowed(name):
-    if name not in REGIONAL and not re.fullmatch(
+    if name not in REGIONAL + BACKUP and not re.fullmatch(
             r'rr[1-8]---sn-(?:8ph2xajvh-3ggl|ug5onuxaxjvh-n8v6)\.googlevideo\.com\.', name):
         raise ValueError
     rows = query(name, 'NOERROR')
@@ -85,6 +88,8 @@ def check(repair=False, *, extra_rr=(), regional=False):
     stage = 'NXDOMAIN policy'
     try:
         neighbors = REGIONAL_BLOCKED if regional else ()
+        if regional:
+            neighbors += tuple(h.replace('.googlevideo.com.', '.c.youtube.com.') for h in BACKUP)
         numbers = sorted({4, *extra_rr})
         group = '8ph2xajvh-3ggl'
         for name in BLOCKED + neighbors:
@@ -94,7 +99,7 @@ def check(repair=False, *, extra_rr=(), regional=False):
         deadlines = {}
         caches = [f'rr{rr}---sn-{group}.googlevideo.com.' for rr in numbers]
         if regional:
-            caches.extend(REGIONAL)
+            caches.extend(REGIONAL + BACKUP)
         for name in caches:
             addresses, expiry = allowed(name)
             for address in addresses:
@@ -124,6 +129,6 @@ if __name__ == '__main__':
     parser.add_argument('--rr', type=int, choices=range(1, 9), action='append', default=[],
                         help='Also check this cache number under the active DNS policy (repeatable)')
     parser.add_argument('--regional', action='store_true',
-                        help='Also check regional TCP exceptions and their blocked neighbors')
+                        help='Also check regional and backup TCP exceptions, their blocked neighbors and probes')
     args = parser.parse_args()
     raise SystemExit(0 if check(args.repair, extra_rr=args.rr, regional=args.regional) else 1)

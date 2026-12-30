@@ -1,5 +1,18 @@
 {
-  "revision": 39,
+  "revision": 47,
+  "youtubeTcp": {
+    "pins": {
+      "r4---sn-aj5goc-5j.googlevideo.com": "173.194.164.212",
+      "rr4---sn-4g5lzns7.googlevideo.com": "173.194.18.73",
+      "r3---sn-aj5go5-5i.googlevideo.com": "173.194.160.163",
+      "rr2---sn-aj5go5-5i.googlevideo.com": "173.194.160.162",
+      "r1---sn-aj5goc-5j.googlevideo.com": "173.194.164.209",
+      "rr2---sn-u14g55-cj.googlevideo.com": "74.125.99.18",
+      "rr1---sn-aj5goc-5j.googlevideo.com": "173.194.164.209",
+      "rr4---sn-aj5go5-53.googlevideo.com": "173.194.151.68"
+    },
+    "regional": "rr8---sn-gvnuxaxjvh-3ggl.googlevideo.com"
+  },
   "quic": [
     "youtube.com",
     "youtu.be",

@@ -144,10 +144,12 @@ def youtube_tls(config):
     existing = [o for o in outputs if o['tag'] == YOUTUBE_TAG]
     bindings = [r for r in rules if r.get('outboundTag') == YOUTUBE_TAG or r.get('ruleTag') == YOUTUBE_TAG]
     if existing or bindings:
-        # Only upgrade the known four-name rule. The installer checks a private
-        # copy here and regenerates the actual ACL on a cold launch.
-        previous = dict(rule, domains=exact)
-        if existing == [target] and bindings == [previous] and rules[-2] == previous:
+        # Accept the previous four exact names, with or without the TLS
+        # suffix rule. Never silently replace a user's custom outbound.
+        previous = [dict(rule, domains=exact)]
+        if exact[-1] == 'full:rr5---sn-gvnuxaxjvh-3ggz.googlevideo.com':
+            previous.extend([dict(rule, domains=exact[:-1]), dict(rule, domains=exact[:-1] + [groups])])
+        if existing == [target] and rules[-2] in previous and bindings == [rules[-2]]:
             rules[-2] = rule
             return True
         require(existing == [target] and bindings == [rule] and rules[-2] == rule,

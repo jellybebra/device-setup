@@ -84,6 +84,50 @@ def except_numbers(numbers):
     return '(' + '|'.join(branches) + ')' + ('' if '' in numbers else '?')
 
 
+def youtube_tcp(profiles, sections, dns):
+    """Import only the reviewed TCP cases. The router scales windows on queue 325."""
+    pins = {}
+    action = ['--dpi-desync=multidisorder', '--dpi-desync-split-pos=1,midsld']
+    for section in sections:
+        if '--wssize-ramp' not in section or '--dpi-desync=multidisorder' not in section:
+            continue
+        if (len(section) != 6 or section[0] != '--filter-tcp=443' or
+                section[3:] != action + ['--wssize-ramp'] or
+                not section[1].startswith('--ipset-ip=') or
+                not section[2].startswith('--hostlist-domains=^')):
+            raise ValueError('Review the YouTube TCP window strategy')
+        network = ipaddress.IPv4Network(section[1].split('=', 1)[1])
+        host = section[2].split('^', 1)[1]
+        if (network.prefixlen != 32 or not network.is_global or network.is_multicast or host in pins or
+                not re.fullmatch(r'rr?[0-9]{1,2}---sn-[a-z0-9-]+\.googlevideo\.com', host)):
+            raise ValueError('Expected an exact YouTube cache and a public /32')
+        pins[host] = str(network.network_address)
+    selector = '--hostlist=[списки]/youtube-multidisorder.txt'
+    if [s for s in sections if selector in s] != [['--filter-tcp=443', selector, *action]]:
+        raise ValueError('Review the YouTube host strategy')
+    hosts = (profiles / 'lists/youtube-multidisorder.txt').read_text().splitlines()
+    # Do not import an untested 99-host family into the router profile.
+    regional = 'rr8---sn-gvnuxaxjvh-3ggl.googlevideo.com'
+    backup = 'rr4---sn-aj5go5-53.googlevideo.com'
+    reviewed = {
+        'r4---sn-aj5goc-5j.googlevideo.com': '173.194.164.212',
+        'rr4---sn-4g5lzns7.googlevideo.com': '173.194.18.73',
+        'r3---sn-aj5go5-5i.googlevideo.com': '173.194.160.163',
+        'rr2---sn-aj5go5-5i.googlevideo.com': '173.194.160.162',
+        'r1---sn-aj5goc-5j.googlevideo.com': '173.194.164.209',
+        'rr2---sn-u14g55-cj.googlevideo.com': '74.125.99.18',
+        'rr1---sn-aj5goc-5j.googlevideo.com': '173.194.164.209',
+        'rr4---sn-aj5go5-53.googlevideo.com': '173.194.151.68',
+    }
+    if (pins != reviewed or
+            dns.get('youtubeBackupTcp') != {'domain': [backup]} or
+            {h for h in pins if h in dns['youtubeCaches']['domain']} != {backup} or
+            regional in dns['youtubeCaches']['domain'] or
+            not all('^' + h in hosts for h in (regional, backup))):
+        raise ValueError('Review changed YouTube TCP exceptions')
+    return {'pins': pins, 'regional': regional}
+
+
 def youtube_files(root, dns):
     """Compile DNS, SNI exclusions and TLS transport from the same profile."""
     blocked = dns['youtubeCaches']['domain']
@@ -93,8 +137,15 @@ def youtube_files(root, dns):
     if (dns['youtubeTls'] != dict(groups=tls) or not tls or len(set(tls)) != len(tls)
             or set(tls) & set(groups) or not all(re.fullmatch(r'[a-z0-9-]+', g) for g in tls)):
         raise ValueError('Conflicting or invalid YouTube TLS groups')
+    # The desktop broker retries neighbors. Without it, preserve the five LAN
+    # exceptions and fail closed on unreviewed changes to the broader matcher.
+    regional = r'^rr[0-9]{1,2}---sn-(gvnuxaxjvh-3gg[6lz]|hxb54vo-3gg6)\.googlevideo\.com$'
+    backup = dns['youtubeBackupTcp']['domain']
+    if (dns['youtubeBackupTcp'] != dict(domain=backup) or len(backup) != 1 or backup[0] not in blocked):
+        raise ValueError('Invalid YouTube backup exception')
     if (dns['youtubeCaches'] != dict(action='predefined', rcode='NXDOMAIN', domain=blocked) or
-            dns['youtubeRegionalTcp'] != dict(action='route', server='direct-doh', domain=allowed) or
+            dns['youtubeRegionalTcp'] != dict(action='route', server='direct-doh', domain=allowed,
+                                               domain_regex=[regional]) or
             dns['youtubeGroups'] != dict(action='predefined', rcode='NXDOMAIN', groups=groups)):
         raise ValueError('Unsupported YouTube DNS action')
     if any(not names or len(set(names)) != len(names) for names in (blocked, allowed, groups)):
@@ -111,6 +162,8 @@ def youtube_files(root, dns):
         exceptions[match[2]].append(match[1])
 
     probes = [h.removesuffix('.googlevideo.com') + '.c.youtube.com' for h in blocked]
+    # A backup can serve media while its optional c.youtube.com probe stays blocked.
+    blocked = [h for h in blocked if h not in backup]
     routes = ['local=/*---sn-' + g + '.googlevideo.com/' for g in groups]
     # Keep lines below the dnsmasq configuration buffer even as the lists grow.
     routes += ['local=/' + h + '/' for h in blocked + probes]
@@ -128,7 +181,7 @@ def youtube_files(root, dns):
         return key + ' = (\n' + ''.join(f"    '{name}{suffix}',\n" for name in names) + ')'
 
     checks = '\n'.join([constant('BLOCKED', blocked[:2]), constant('REGIONAL', allowed),
-                        constant('REGIONAL_BLOCKED', neighbors)])
+                        constant('REGIONAL_BLOCKED', neighbors), constant('BACKUP', backup)])
 
     def update(name, text):
         data = (root / name).read_text()
@@ -198,8 +251,10 @@ def compile_rules(repo, root=ROOT):
     revision = int((profiles / 'revision').read_text())
     if revision <= 0:
         raise ValueError('Invalid V2DPI revision')
+    dns_rules = json.loads((profiles / 'dns.json').read_text())
     data = {
         'revision': revision,
+        'youtubeTcp': youtube_tcp(profiles, sections, dns_rules),
         'quic': list(render(quic)),
         'google': hosts('youtube') + hosts('youtubeKids') + hosts('youtubeEmbed'),
         'social': sum((hosts(k) for k in ('discord', 'instagram', 'facebook', 'twitter')), []),
@@ -240,17 +295,30 @@ def compile_rules(repo, root=ROOT):
     for key, port, selector in [
         ('web', '443', '^@rutracker,@protonVpn'),
         ('certificate', '80', '@protonVpn,^@protonCrl'),
-        ('media', '443', 'trycloudflare.com,@soundcloud'),
+        ('media', '443', 'trycloudflare.com'),
     ]:
         section = section_for('tcp=' + port, '--hostlist-domains=' + selector)
         data[key] = {'names': list(render(section)), 'action': strategy(section)}
+    # Desktop separated SoundCloud in catalog 44. Keep the existing router
+    # transport until that service has been checked on a LAN client.
+    sound = section_for('tcp=443', '--hostlist-domains=^pbs.twimg.com,^video.twimg.com,@soundcloud')
+    if sound[2:] != ['--dpi-desync=multisplit', '--dpi-desync-split-seqovl=568',
+                     '--dpi-desync-split-pos=1', '--dpi-desync-split-seqovl-pattern=[списки]/tls_clienthello_4pda_to.bin']:
+        raise ValueError('Review the SoundCloud TCP strategy')
+    data['media']['names'].extend(hosts('soundcloud'))
     data['cloudfront'] = {
         transport: strategy(section_for(transport, '--ipset=[списки]/cloudfront-ipv4.txt'))
         for transport in ('tcp=443', 'udp=443', 'tcp=80')
     }
     # Keep the LAN's resolver ports and credentials local.
-    dns_rules = json.loads((profiles / 'dns.json').read_text())
     result = youtube_files(root, dns_rules)
+    # r1 and rr1 share an IPv4. Keep both SNI matches but only one nft element.
+    addresses = ', '.join(dict.fromkeys(data['youtubeTcp']['pins'].values()))
+    nft, count = re.subn(r'^(    elements = )\{ [0-9., ]+ \}$', rf'\1{{ {addresses} }}',
+                         (root / '33-youtube-video.nft').read_text(), flags=re.M)
+    if count != 1:
+        raise ValueError('Expected a single YouTube window address list')
+    result['33-youtube-video.nft'] = nft
     dns = result['dns-select.conf']
     # Older catalogs have no metaDirect. Keep this exact Cudy exception when
     # importing them, but require review before mirroring any broader policy.

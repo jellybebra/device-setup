@@ -52,7 +52,18 @@ def main():
             return fake + f'--lua-desync=fake:blob={blob}:repeats={repeat}:tcp_ts=-600000 --lua-desync=multisplit:pos=1:seqovl={overlap}:seqovl_pattern={blob}'
         quic = f'--payload=quic_initial --lua-desync=fake:blob=flow_quic:repeats={11 if mode == "alt11" else 6}'
         general_tls = '--payload=tls_client_hello --lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=flow_4pda'
+        # Match the exact cache before the general Google policy. Queue 325
+        # handles the TCP window separately, including the SYN before SNI.
+        youtube = SHARED['youtubeTcp']
+        video_rules = [
+            f'--filter-tcp=443 --ipset-ip={ip}/32 --hostlist-domains=^{name} {exclusions} '
+            '--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld'
+            for name, ip in youtube['pins'].items()
+        ]
         profiles = [
+            *video_rules,
+            f'--filter-tcp=443 --hostlist-domains=^{youtube["regional"]} {exclusions} '
+            '--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld',
             f'--filter-tcp=443 --hostlist-domains={portwatch_names} {exclusions} '
             f'--payload=tls_client_hello {portwatch_tls}',
             f'--filter-tcp=443 --hostlist-domains={",".join(WEB["names"])} {exclusions} --payload=tls_client_hello '

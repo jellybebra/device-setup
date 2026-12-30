@@ -57,18 +57,20 @@ class YouTubeDnsTests(unittest.TestCase):
         line, = [v for v in config if v.startswith('server=/rr1---sn-')]
         self.assertEqual({name + '.' for name in line.split('/')[1:-1]}, set(dns.REGIONAL))
         self.elements = ['1.1.1.1']
-        expected = ('1.0.0.1', '8.8.8.8', '9.9.9.9', '8.8.4.4', '9.9.9.10')
-        for name, ip in zip(dns.REGIONAL, expected, strict=True):
+        expected = ('1.0.0.1', '8.8.8.8', '9.9.9.9', '8.8.4.4', '9.9.9.10', '1.1.1.2')
+        self.assertEqual(dns.BACKUP, ('rr4---sn-aj5go5-53.googlevideo.com.',))
+        for name, ip in zip(dns.REGIONAL + dns.BACKUP, expected, strict=True):
             self.answers[name] = f'{name} 90 IN A {ip}'
         self.assertEqual(set(dns.REGIONAL_BLOCKED), {
             'rr3---sn-hxb54vo-3gg6.googlevideo.com.',
             'rr3---sn-gvnuxaxjvh-3gg6.googlevideo.com.',
             'rr1---sn-gvnuxaxjvh-3ggz.googlevideo.com.',
         })
-        self.blocked.update(dns.REGIONAL_BLOCKED)
+        denied = dns.REGIONAL_BLOCKED + ('rr4---sn-aj5go5-53.c.youtube.com.',)
+        self.blocked.update(denied)
         self.assertFalse(dns.check(regional=True))
         self.assertEqual(self.adds, [])
-        for neighbor in dns.REGIONAL_BLOCKED:
+        for neighbor in denied:
             self.blocked.remove(neighbor)
             self.answers[neighbor] = f'{neighbor} 90 IN A 8.8.8.8'
             self.assertFalse(dns.check(repair=True, regional=True))
