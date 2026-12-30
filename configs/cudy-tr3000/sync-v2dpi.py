@@ -295,7 +295,7 @@ def compile_rules(repo, root=ROOT):
     for key, port, selector in [
         ('web', '443', '^@rutracker,@protonVpn'),
         ('certificate', '80', '@protonVpn,^@protonCrl'),
-        ('media', '443', 'trycloudflare.com'),
+        ('media', '443', 'trycloudflare.com,^@t3'),
     ]:
         section = section_for('tcp=' + port, '--hostlist-domains=' + selector)
         data[key] = {'names': list(render(section)), 'action': strategy(section)}

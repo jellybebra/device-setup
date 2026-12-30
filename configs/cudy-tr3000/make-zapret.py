@@ -68,7 +68,7 @@ def main():
             f'--payload=tls_client_hello {portwatch_tls}',
             f'--filter-tcp=443 --hostlist-domains={",".join(WEB["names"])} {exclusions} --payload=tls_client_hello '
             f'--lua-desync={WEB["action"]}',
-            # Windows checks the Proton account certificate against this Let's Encrypt CRL.
+            # Windows downloads Let's Encrypt CRLs over HTTP.
             f'--filter-tcp=80 --hostlist-domains={",".join(CERT["names"])} {exclusions} --payload=http_req '
             f'--lua-desync={CERT["action"]}',
             f'--filter-tcp=443 --hostlist-domains=discord.media {exclusions} {general_tls}',

@@ -1,5 +1,5 @@
 {
-  "revision": 47,
+  "revision": 48,
   "youtubeTcp": {
     "pins": {
       "r4---sn-aj5goc-5j.googlevideo.com": "173.194.164.212",
@@ -216,13 +216,17 @@
   "certificate": {
     "names": [
       "protonvpn.com",
-      "^yr2.c.lencr.org"
+      "^yr2.c.lencr.org",
+      "^ye2.c.lencr.org",
+      "^ye1.c.lencr.org",
+      "^yr1.c.lencr.org"
     ],
     "action": "fake:blob=flow_google:repeats=12:tcp_ts=-600000"
   },
   "media": {
     "names": [
       "trycloudflare.com",
+      "^t3.codes",
       "soundcloud.com",
       "sndcdn.com",
       "soundcloud.cloud"

@@ -142,11 +142,23 @@ class RoutingTests(unittest.TestCase):
                                  and 'protonvpn.com' in line]
                         domains = rule.split('--hostlist-domains=')[1].split()[0].split(',')
                         self.assertIn('protonvpn.com', domains)
-                        if port == 80:
-                            self.assertIn('^yr2.c.lencr.org', domains)
+                        crls = {f'^{issuer}.c.lencr.org' for issuer in ('yr2', 'ye2', 'ye1', 'yr1')}
+                        self.assertEqual(crls.intersection(domains), crls if port == 80 else set())
                         self.assertIn(f'--payload={payload} --lua-desync={strategy}', rule)
                         self.assertIn('--ipset-exclude=/opt/zapret2/ipset/vpn-endpoints.txt', rule)
                         self.assertIn('--hostlist-exclude=/opt/zapret2/ipset/exclude-hosts.txt', rule)
+
+    def test_t3_tls_precedes_vercel_for_all_lan_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, ROOT / 'make-zapret.py', '--output', tmp],
+                           check=True, capture_output=True)
+            for mode in ('alt9', 'alt11', 'exp'):
+                rules = (Path(tmp) / f'config.{mode}').read_text().splitlines()
+                rule, = [line for line in rules if '^t3.codes' in line]
+                self.assertTrue(rule.startswith('--filter-tcp=443 '))
+                self.assertIn('--lua-desync=fake:blob=flow_google:repeats=12:tcp_ts=-600000', rule)
+                self.assertLess(rules.index(rule), next(i for i, line in enumerate(rules)
+                                                       if '216.150.1.0/24' in line))
 
     def test_cloudfront_fallback_preserves_service_and_vpn_exceptions(self):
         with tempfile.TemporaryDirectory() as tmp:
