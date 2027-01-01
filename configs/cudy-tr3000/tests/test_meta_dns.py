@@ -80,17 +80,20 @@ class MetaDNS(unittest.TestCase):
                              'A', '+noall', '+comments', '+time=1', '+tries=1'], text=True, timeout=3)
                         self.assertIn('status: NXDOMAIN', probe)
 
-    def test_static_only_on_ordinary_dns(self):
+    def test_meta_and_steam_resolver_selection(self):
         routes = [line for line in CONFIG.read_text().splitlines() if line.startswith('server=')]
-        # Use reserved documentation addresses for the two local answer pools.
-        with resolver('--address=/#/192.0.2.1') as direct, resolver('--address=/#/192.0.2.2') as meta:
+        with resolver('--address=/#/192.0.2.1') as direct, resolver('--address=/#/192.0.2.2') as meta, \
+                resolver('--address=/#/192.0.2.3') as steam:
             flags = []
             for line in routes:
                 target, port = line.rsplit('#', 1)
                 self.assertTrue(target.endswith('127.0.0.1'))
-                flags.append('--' + target + '#' + {'15357': direct, '15358': meta}[port])
+                flags.append('--' + target + '#' + {'15357': direct, '15358': meta, '15359': steam}[port])
             with resolver(*flags) as selector:
-                for host in ('static.cdninstagram.com', 'outside.example', 'www.instagram.com',
+                ordinary = ('static.cdninstagram.com', 'outside.example', 'api.steampowered.com',
+                            'cdn.steamcontent.com', 'notsteamcommunity.com', 'steamcommunity.com.example')
+                pages = ('store.steampowered.com', 'steamcommunity.com', 'www.steamcommunity.com')
+                for host in (*ordinary, *pages, 'www.instagram.com',
                              'cdninstagram.com', 'img.cdninstagram.com', 'notstatic.cdninstagram.com',
                              'img.static.cdninstagram.com', 'nested.img.static.cdninstagram.com',
                              'instagram.com', 'facebook.com', 'fbcdn.net', 'fbsbx.com', 'ig.me'):
@@ -98,5 +101,5 @@ class MetaDNS(unittest.TestCase):
                         result = subprocess.check_output(
                             [DIG, '@127.0.0.1', '-p', selector, host + '.', 'A', '+short',
                              '+time=1', '+tries=1'], text=True, timeout=3).strip()
-                        normal = host in ('static.cdninstagram.com', 'outside.example')
-                        self.assertEqual(result, '192.0.2.1' if normal else '192.0.2.2')
+                        expected = '192.0.2.1' if host in ordinary else '192.0.2.3' if host in pages else '192.0.2.2'
+                        self.assertEqual(result, expected)
